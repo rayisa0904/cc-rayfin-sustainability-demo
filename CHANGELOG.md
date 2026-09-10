@@ -2,19 +2,19 @@
 
 This document records source-controlled changes for the Computacenter Rayfin/Fabric sustainability demo app.
 
-## 2026-09-10 - CC Agent connection clarification
+## 2026-09-10 - Rayfin Agent chat panel
 
 ### What changed
 
 - Verified that the Fabric workspace contains the published `SustainabilityReportDataAgent` item.
-- Confirmed the app drawer was using local seeded demo Q&A rather than invoking the live Fabric Data Agent.
-- Added a direct launch action from the CC Agent drawer to `SustainabilityReportDataAgent` in Fabric.
-- Relabelled in-app chat responses as local demo Q&A so they are not confused with live Fabric Data Agent answers.
+- Rebuilt the drawer as a chat-style Rayfin Agent panel with status, context chips, source chips, suggestions, message bubbles, and a send button.
+- Added a configurable `VITE_FABRIC_DATA_AGENT_ENDPOINT` hook so the in-app chat can call a browser-safe Fabric Data Agent bridge when that endpoint is available.
+- Kept the seeded ESG semantic-model response logic as the fallback so the customer demo remains usable if the Fabric Data Agent invocation endpoint is unavailable.
 
 ### Integration note
 
 - Fabric returned the Data Agent item metadata through the public REST API, but the tested public `/query`, `/chat`, `/execute`, and `/ai/execute` routes were not available for this Data Agent item.
-- Until Fabric exposes a supported browser-safe invocation endpoint for Data Agents, use the embedded drawer for demo fallback answers and the Fabric launch button for the authoritative live Data Agent experience.
+- The Fabric portal could not be traced from this browser session because the available browser accounts could not complete portal sign-in for this tenant.
 
 ## 2026-09-10 - SaaS visual refresh and original app redeploy
 

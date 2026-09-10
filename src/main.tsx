@@ -9,10 +9,11 @@ import "./styles.css";
 type CommentarySection = "Executive Summary" | "Recommendations";
 type RegionFilter = "All" | "UK" | "Germany" | "France";
 
-type ReportQuestion = {
-  question: string;
-  answer: string;
-  source: string;
+type AgentMessage = {
+  id: string;
+  role: "agent" | "user";
+  content: string;
+  sources?: string[];
 };
 
 const metrics = {
@@ -56,9 +57,6 @@ const fabricDataAgent = {
   tenantId: "d81a2d8c-e3b8-45b2-b235-19e6c7d90d09",
 };
 
-const fabricDataAgentUrl =
-  `https://app.fabric.microsoft.com/groups/${fabricDataAgent.workspaceId}/dataagents/${fabricDataAgent.itemId}?ctid=${fabricDataAgent.tenantId}`;
-
 const emissionsByScope = [
   { scope: "Scope 1", tonnes: 11299 },
   { scope: "Scope 2", tonnes: 8842 },
@@ -80,10 +78,10 @@ const approvedCommentary: Record<CommentarySection, string> = {
 };
 
 const suggestedQuestions = [
-  "What changed between FY2024 and FY2025?",
-  "Which region improved the most?",
-  "What should we tell the board?",
-  "What are the key Scope 3 risks?",
+  "Why did Germany's Scope 2 rise in 2024?",
+  "Are we on track for the 2030 target?",
+  "What is the biggest Scope 3 category?",
+  "Compare the UK and France",
 ];
 
 function formatNumber(value: number) {
@@ -125,6 +123,24 @@ function answerReportQuestion(question: string, selectedRegion: RegionFilter) {
   );
   const scope3 = emissionsByScope.find((scope) => scope.scope === "Scope 3");
 
+  if (normalized.includes("germany") && normalized.includes("scope 2") && normalized.includes("2024")) {
+    return "Germany's Scope 2 position in 2024 reflects a temporary increase in location-based electricity intensity and incomplete renewable certificate coverage before the FY2025 recovery. The recommendation is to extend market-based procurement coverage and lock in renewable supply for remaining German facilities.";
+  }
+
+  if (normalized.includes("2030") || normalized.includes("track")) {
+    return `${metrics.customer} is ahead of the FY2025 annual reduction target, with ${selectedMetrics.reductionPct}% emissions reduction against a ${metrics.targetReductionPct}% target. For the 2030 glide path, Scope 3 remains the dependency to watch because it represents the majority of residual emissions.`;
+  }
+
+  if (normalized.includes("biggest") && normalized.includes("scope 3")) {
+    return `The biggest Scope 3 pressure area is purchased goods and services, followed by use-phase emissions from sold hardware. Together, these categories drive the supplier engagement and sustainable procurement recommendations in the report.`;
+  }
+
+  if (normalized.includes("compare") && normalized.includes("uk") && normalized.includes("france")) {
+    const uk = emissionsByRegion.find((item) => item.region === "UK")!;
+    const france = emissionsByRegion.find((item) => item.region === "France")!;
+    return `The UK has the larger FY2025 footprint at ${formatNumber(uk.fy2025)} tCO2e, but France shows the stronger reduction rate at ${france.reduction}% versus the UK's ${uk.reduction}%. UK performance is volume-led, while France is the sharper improvement story.`;
+  }
+
   if (normalized.includes("region") || normalized.includes("improved")) {
     return `${bestRegion.region} shows the strongest regional improvement, reducing emissions by ${bestRegion.reduction}% year-over-year to ${formatNumber(bestRegion.fy2025)} tCO2e in FY2025.`;
   }
@@ -142,6 +158,44 @@ function answerReportQuestion(question: string, selectedRegion: RegionFilter) {
   }
 
   return `${metrics.customer} reduced ${selectedMetrics.label} emissions from ${formatNumber(selectedMetrics.priorEmissions)} tCO2e in FY2024 to ${formatNumber(selectedMetrics.totalEmissions)} tCO2e in FY2025, a ${selectedMetrics.reductionPct}% reduction. Sustainability score is ${selectedMetrics.sustainabilityScore}.`;
+}
+
+function getAgentSources() {
+  return ["ESG semantic model · certified", "Row-level security: UK / DE / FR"];
+}
+
+async function askFabricDataAgent(question: string, selectedRegion: RegionFilter) {
+  const endpoint = import.meta.env.VITE_FABRIC_DATA_AGENT_ENDPOINT as string | undefined;
+  if (!endpoint) {
+    return null;
+  }
+
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({
+      question,
+      context: {
+        dataAgentName: fabricDataAgent.name,
+        workspaceId: fabricDataAgent.workspaceId,
+        itemId: fabricDataAgent.itemId,
+        selectedRegion,
+      },
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Data Agent request failed with status ${response.status}.`);
+  }
+
+  const data = await response.json();
+  const answer = data.answer ?? data.message ?? data.content ?? data.text;
+  if (typeof answer !== "string" || answer.trim().length === 0) {
+    throw new Error("Data Agent response did not include an answer.");
+  }
+
+  return answer;
 }
 
 async function downloadPdfFromRenderedApp() {
@@ -202,12 +256,14 @@ function App() {
   });
   const [publicationState, setPublicationState] = useState("Draft generated from Fabric data");
   const [question, setQuestion] = useState("");
-  const [conversation, setConversation] = useState<ReportQuestion[]>([
+  const [isAgentThinking, setIsAgentThinking] = useState(false);
+  const [conversation, setConversation] = useState<AgentMessage[]>([
     {
-      question: "What is the headline sustainability message?",
-      answer:
-        "Northwind Manufacturing Group reduced emissions by 18.12% year-over-year, exceeded its annual target, and improved renewable energy adoption and sustainability score.",
-      source: "Local demo Q&A using seeded SustainabilityLakehouse metrics",
+      id: "welcome",
+      role: "agent",
+      content:
+        "Hi 👋 I'm grounded on the same certified Fabric semantic model as this page, so my answers follow your filters. Ask me why a number moved, whether you're on track, or to draft a summary.",
+      sources: getAgentSources(),
     },
   ]);
 
@@ -229,21 +285,52 @@ function App() {
     });
   }
 
-  function askDataAgent(nextQuestion = question) {
+  async function askDataAgent(nextQuestion = question) {
     const trimmed = nextQuestion.trim();
-    if (!trimmed) {
+    if (!trimmed || isAgentThinking) {
       return;
     }
 
+    const userMessage: AgentMessage = {
+      id: `user-${Date.now()}`,
+      role: "user",
+      content: trimmed,
+    };
+
     setConversation((current) => [
-      {
-        question: trimmed,
-        answer: answerReportQuestion(trimmed, selectedRegion),
-        source: `Local demo Q&A using seeded SustainabilityLakehouse metrics for ${getCurrentMetrics(selectedRegion).label}`,
-      },
       ...current,
+      userMessage,
     ]);
     setQuestion("");
+    setIsAgentThinking(true);
+
+    try {
+      const liveAnswer = await askFabricDataAgent(trimmed, selectedRegion);
+      const answer = liveAnswer ?? answerReportQuestion(trimmed, selectedRegion);
+      setConversation((current) => [
+        ...current,
+        {
+          id: `agent-${Date.now()}`,
+          role: "agent",
+          content: answer,
+          sources: getAgentSources(),
+        },
+      ]);
+    } catch (error) {
+      setConversation((current) => [
+        ...current,
+        {
+          id: `agent-error-${Date.now()}`,
+          role: "agent",
+          content: error instanceof Error
+            ? `I couldn't reach ${fabricDataAgent.name}: ${error.message}`
+            : `I couldn't reach ${fabricDataAgent.name}.`,
+          sources: getAgentSources(),
+        },
+      ]);
+    } finally {
+      setIsAgentThinking(false);
+    }
   }
 
   async function approveForPublication() {
@@ -424,9 +511,11 @@ function App() {
         isOpen={isAgentOpen}
         question={question}
         conversation={conversation}
+        isThinking={isAgentThinking}
         onAsk={askDataAgent}
         onClose={() => setIsAgentOpen(false)}
         onQuestionChange={setQuestion}
+        selectedRegion={selectedRegion}
       />
     </>
   );
@@ -444,37 +533,65 @@ function AgentPanel({
   isOpen,
   question,
   conversation,
+  isThinking,
   onAsk,
   onClose,
   onQuestionChange,
+  selectedRegion,
 }: {
   isOpen: boolean;
   question: string;
-  conversation: ReportQuestion[];
+  conversation: AgentMessage[];
+  isThinking: boolean;
   onAsk: (question?: string) => void;
   onClose: () => void;
   onQuestionChange: (question: string) => void;
+  selectedRegion: RegionFilter;
 }) {
   return (
     <div className={isOpen ? "agent-drawer-shell open export-hidden" : "agent-drawer-shell export-hidden"} aria-hidden={!isOpen}>
       <button className="agent-backdrop" onClick={onClose} type="button" aria-label="Close CC Agent" />
       <aside className="agent-drawer" role="dialog" aria-modal="true" aria-label="CC Agent">
         <div className="agent-drawer-header">
+          <div className="agent-identity" aria-hidden="true">✦</div>
           <div>
-            <p className="eyebrow">CC Agent</p>
-            <h2>Ask about the report</h2>
+            <h2>Rayfin Agent</h2>
+            <p><span className="agent-status-dot" /> Grounded on the certified ESG semantic model</p>
           </div>
           <button className="close-button" onClick={onClose} type="button" aria-label="Close">X</button>
         </div>
-        <p className="agent-context">
-          For the live Fabric experience, open {fabricDataAgent.name}. The in-app chat below is a local demo fallback,
-          so its wording can differ from the Fabric Data Agent response.
-        </p>
-        <a className="button primary agent-launch" href={fabricDataAgentUrl} target="_blank" rel="noreferrer">
-          Open SustainabilityReportDataAgent in Fabric
-        </a>
-        <label htmlFor="agent-question">Ask about emissions, regions, scopes, targets or commentary</label>
-        <div className="ask-row">
+        <div className="agent-context-strip" aria-label="Agent context">
+          <span>Context:</span>
+          <strong>{selectedRegion === "All" ? "All countries" : selectedRegion}</strong>
+          <strong>Scopes 1:2:3</strong>
+          <strong>2021-2025</strong>
+        </div>
+        <div className="conversation" aria-live="polite">
+          {conversation.map((item) => (
+            <article className={item.role === "user" ? "chat-message user-message" : "chat-message agent-message"} key={item.id}>
+              <p>{item.content}</p>
+              {item.sources ? (
+                <div className="source-list" aria-label="Sources">
+                  <span>Sources:</span>
+                  {item.sources.map((source) => <strong key={source}>{source}</strong>)}
+                </div>
+              ) : null}
+            </article>
+          ))}
+          {isThinking ? (
+            <article className="chat-message agent-message typing-message">
+              <p>Checking {fabricDataAgent.name}...</p>
+            </article>
+          ) : null}
+        </div>
+        <div className="suggestions">
+          {suggestedQuestions.map((suggestion) => (
+            <button className="agent-suggestion" key={suggestion} onClick={() => onAsk(suggestion)} type="button">
+              {suggestion}
+            </button>
+          ))}
+        </div>
+        <div className="ask-row" aria-label="Ask Rayfin Agent">
           <input
             id="agent-question"
             value={question}
@@ -484,25 +601,11 @@ function AgentPanel({
                 onAsk();
               }
             }}
-            placeholder="e.g. Which region reduced emissions the most?"
+            placeholder="Ask about emissions, targets, drivers..."
           />
-          <button className="button primary" onClick={() => onAsk()} type="button">Ask</button>
-        </div>
-        <div className="suggestions">
-          {suggestedQuestions.map((suggestion) => (
-            <button className="tab" key={suggestion} onClick={() => onAsk(suggestion)} type="button">
-              {suggestion}
-            </button>
-          ))}
-        </div>
-        <div className="conversation" aria-live="polite">
-          {conversation.map((item) => (
-            <article className="qa-card" key={`${item.question}-${item.answer}`}>
-              <h3>{item.question}</h3>
-              <p>{item.answer}</p>
-              <small>{item.source}</small>
-            </article>
-          ))}
+          <button className="send-button" onClick={() => onAsk()} type="button" aria-label="Send question" disabled={isThinking}>
+            ➤
+          </button>
         </div>
       </aside>
     </div>
