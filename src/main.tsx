@@ -49,6 +49,16 @@ const azureMapsConfig = {
   aadTenant: "d81a2d8c-e3b8-45b2-b235-19e6c7d90d09",
 };
 
+const fabricDataAgent = {
+  name: "SustainabilityReportDataAgent",
+  workspaceId: "5bd3739d-fb59-433e-9a1a-b2ff99327412",
+  itemId: "d9f9f277-a29b-4241-add2-6e393dabf623",
+  tenantId: "d81a2d8c-e3b8-45b2-b235-19e6c7d90d09",
+};
+
+const fabricDataAgentUrl =
+  `https://app.fabric.microsoft.com/groups/${fabricDataAgent.workspaceId}/dataagents/${fabricDataAgent.itemId}?ctid=${fabricDataAgent.tenantId}`;
+
 const emissionsByScope = [
   { scope: "Scope 1", tonnes: 11299 },
   { scope: "Scope 2", tonnes: 8842 },
@@ -197,7 +207,7 @@ function App() {
       question: "What is the headline sustainability message?",
       answer:
         "Northwind Manufacturing Group reduced emissions by 18.12% year-over-year, exceeded its annual target, and improved renewable energy adoption and sustainability score.",
-      source: "SustainabilityLakehouse: Emissions, EnergyUsage, SustainabilityTargets",
+      source: "Local demo Q&A using seeded SustainabilityLakehouse metrics",
     },
   ]);
 
@@ -229,7 +239,7 @@ function App() {
       {
         question: trimmed,
         answer: answerReportQuestion(trimmed, selectedRegion),
-        source: `SustainabilityLakehouse selected view: ${getCurrentMetrics(selectedRegion).label}`,
+        source: `Local demo Q&A using seeded SustainabilityLakehouse metrics for ${getCurrentMetrics(selectedRegion).label}`,
       },
       ...current,
     ]);
@@ -457,8 +467,12 @@ function AgentPanel({
           <button className="close-button" onClick={onClose} type="button" aria-label="Close">X</button>
         </div>
         <p className="agent-context">
-          Answers use the governed Northwind sustainability report dataset and follow the selected regional filter.
+          For the live Fabric experience, open {fabricDataAgent.name}. The in-app chat below is a local demo fallback,
+          so its wording can differ from the Fabric Data Agent response.
         </p>
+        <a className="button primary agent-launch" href={fabricDataAgentUrl} target="_blank" rel="noreferrer">
+          Open SustainabilityReportDataAgent in Fabric
+        </a>
         <label htmlFor="agent-question">Ask about emissions, regions, scopes, targets or commentary</label>
         <div className="ask-row">
           <input

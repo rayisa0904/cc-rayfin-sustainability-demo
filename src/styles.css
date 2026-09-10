@@ -820,6 +820,12 @@ input {
   line-height: 1.45;
 }
 
+.agent-launch {
+  display: flex;
+  justify-content: center;
+  text-align: center;
+}
+
 .ask-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
