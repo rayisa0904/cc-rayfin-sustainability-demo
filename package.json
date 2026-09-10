@@ -1,0 +1,28 @@
+{
+  "name": "cc-rayfin-sustainability-report-app",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "dependencies": {
+    "@microsoft/rayfin-auth-provider-fabric": "latest",
+    "@microsoft/rayfin-client": "^1.34.0",
+    "@microsoft/rayfin-core": "^1.34.0",
+    "@microsoft/rayfin-data": "^1.34.0",
+    "@vitejs/plugin-react": "latest",
+    "azure-maps-control": "^3.7.1",
+    "html2canvas": "^1.4.1",
+    "jspdf": "^4.2.1",
+    "react": "latest",
+    "react-dom": "latest",
+    "typescript": "latest",
+    "vite": "latest"
+  },
+  "devDependencies": {
+    "@microsoft/rayfin-cli": "^1.34.0"
+  }
+}

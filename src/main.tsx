@@ -1,0 +1,601 @@
+import * as atlas from "azure-maps-control";
+import "azure-maps-control/dist/atlas.min.css";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import html2canvas from "html2canvas";
+import { jsPDF } from "jspdf";
+import "./styles.css";
+
+type CommentarySection = "Executive Summary" | "Recommendations";
+type RegionFilter = "All" | "UK" | "Germany" | "France";
+
+type ReportQuestion = {
+  question: string;
+  answer: string;
+  source: string;
+};
+
+const metrics = {
+  customer: "Northwind Manufacturing Group",
+  period: "2025",
+  priorYearEmissions: 56000,
+  currentYearEmissions: 45854,
+  reductionPct: 18.12,
+  renewableEnergyPrior: 46.3,
+  renewableEnergyCurrent: 69.3,
+  sustainabilityScorePrior: 70.3,
+  sustainabilityScoreCurrent: 83,
+  targetReductionPct: 15,
+  netZeroTarget: 2040,
+};
+
+const emissionsByRegion: Array<{
+  region: RegionFilter;
+  fy2024: number;
+  fy2025: number;
+  reduction: number;
+  renewableEnergy: number;
+  sustainabilityScore: number;
+  coordinates: [number, number];
+}> = [
+  { region: "UK", fy2024: 27200, fy2025: 22304, reduction: 18, renewableEnergy: 71, sustainabilityScore: 84, coordinates: [-0.1276, 51.5072] },
+  { region: "Germany", fy2024: 17000, fy2025: 14110, reduction: 17, renewableEnergy: 71, sustainabilityScore: 82, coordinates: [10.4, 51.1] },
+  { region: "France", fy2024: 11800, fy2025: 9440, reduction: 20, renewableEnergy: 66, sustainabilityScore: 83, coordinates: [2.2, 46.6] },
+];
+
+const azureMapsConfig = {
+  clientId: "6ccb40fe-7a5f-4aa2-8fe3-e584f5992ca3",
+  aadAppId: "bb114528-cc0c-445f-b1c4-f11a7f265ba0",
+  aadTenant: "d81a2d8c-e3b8-45b2-b235-19e6c7d90d09",
+};
+
+const emissionsByScope = [
+  { scope: "Scope 1", tonnes: 11299 },
+  { scope: "Scope 2", tonnes: 8842 },
+  { scope: "Scope 3", tonnes: 25713 },
+];
+
+const originalCommentary: Record<CommentarySection, string> = {
+  "Executive Summary":
+    "Northwind Manufacturing Group reduced total emissions by 18% year-over-year, exceeding its annual target of 15%. Renewable energy adoption increased from 46% to 71%, placing the organisation ahead of its sustainability roadmap.",
+  Recommendations:
+    "Prioritise supplier engagement for Scope 3 emissions and extend renewable procurement into remaining facilities.",
+};
+
+const approvedCommentary: Record<CommentarySection, string> = {
+  "Executive Summary":
+    "Northwind Manufacturing Group reduced total emissions by 18% year-over-year and exceeded the 15% annual reduction target. Renewable electricity adoption increased materially, supporting continued progress toward the 2040 net-zero commitment.",
+  Recommendations:
+    "Prioritise supplier engagement for Scope 3 emissions, expand renewable procurement in Germany and France, and target natural gas reduction through facilities efficiency programmes.",
+};
+
+const suggestedQuestions = [
+  "What changed between FY2024 and FY2025?",
+  "Which region improved the most?",
+  "What should we tell the board?",
+  "What are the key Scope 3 risks?",
+];
+
+function formatNumber(value: number) {
+  return new Intl.NumberFormat("en-GB").format(value);
+}
+
+function getFilteredRegion(region: RegionFilter) {
+  return region === "All" ? null : emissionsByRegion.find((item) => item.region === region);
+}
+
+function getCurrentMetrics(region: RegionFilter) {
+  const selected = getFilteredRegion(region);
+  if (!selected) {
+    return {
+      label: "All regions",
+      totalEmissions: metrics.currentYearEmissions,
+      priorEmissions: metrics.priorYearEmissions,
+      reductionPct: metrics.reductionPct,
+      renewableEnergy: metrics.renewableEnergyCurrent,
+      sustainabilityScore: metrics.sustainabilityScoreCurrent,
+    };
+  }
+
+  return {
+    label: selected.region,
+    totalEmissions: selected.fy2025,
+    priorEmissions: selected.fy2024,
+    reductionPct: selected.reduction,
+    renewableEnergy: selected.renewableEnergy,
+    sustainabilityScore: selected.sustainabilityScore,
+  };
+}
+
+function answerReportQuestion(question: string, selectedRegion: RegionFilter) {
+  const normalized = question.toLowerCase();
+  const selectedMetrics = getCurrentMetrics(selectedRegion);
+  const bestRegion = emissionsByRegion.reduce((best, current) =>
+    current.reduction > best.reduction ? current : best,
+  );
+  const scope3 = emissionsByScope.find((scope) => scope.scope === "Scope 3");
+
+  if (normalized.includes("region") || normalized.includes("improved")) {
+    return `${bestRegion.region} shows the strongest regional improvement, reducing emissions by ${bestRegion.reduction}% year-over-year to ${formatNumber(bestRegion.fy2025)} tCO2e in FY2025.`;
+  }
+
+  if (normalized.includes("scope 3") || normalized.includes("risk") || normalized.includes("supplier")) {
+    return `Scope 3 remains the largest emissions category at ${formatNumber(scope3?.tonnes ?? 0)} tCO2e. The main recommendation is to prioritise supplier engagement and procurement-led reduction plans.`;
+  }
+
+  if (normalized.includes("board") || normalized.includes("executive")) {
+    return `${metrics.customer} reduced ${selectedMetrics.label} emissions by ${selectedMetrics.reductionPct}% and exceeded the ${metrics.targetReductionPct}% annual target. Renewable energy and sustainability score both improved, making this a positive board-level story with Scope 3 still the main focus area.`;
+  }
+
+  if (normalized.includes("renewable") || normalized.includes("energy")) {
+    return `${selectedMetrics.label} renewable energy is ${selectedMetrics.renewableEnergy}% in FY2025, supporting the 2040 net-zero pathway.`;
+  }
+
+  return `${metrics.customer} reduced ${selectedMetrics.label} emissions from ${formatNumber(selectedMetrics.priorEmissions)} tCO2e in FY2024 to ${formatNumber(selectedMetrics.totalEmissions)} tCO2e in FY2025, a ${selectedMetrics.reductionPct}% reduction. Sustainability score is ${selectedMetrics.sustainabilityScore}.`;
+}
+
+async function downloadPdfFromRenderedApp() {
+  const element = document.querySelector(".app-shell") as HTMLElement | null;
+  if (!element) {
+    throw new Error("Unable to find the report app content to export.");
+  }
+
+  element.classList.add("pdf-exporting");
+  await new Promise((resolve) => window.requestAnimationFrame(resolve));
+
+  let canvas: HTMLCanvasElement;
+  try {
+    const bodyBackground = getComputedStyle(document.body).backgroundColor;
+    canvas = await html2canvas(element, {
+      backgroundColor: bodyBackground,
+      scale: 2,
+      useCORS: true,
+      windowWidth: document.documentElement.scrollWidth,
+      windowHeight: document.documentElement.scrollHeight,
+    });
+  } finally {
+    element.classList.remove("pdf-exporting");
+  }
+
+  const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+  const margin = 8;
+  const imageWidth = pageWidth - margin * 2;
+  const imageHeight = (canvas.height * imageWidth) / canvas.width;
+  const imageData = canvas.toDataURL("image/png");
+  const pageContentHeight = pageHeight - margin * 2;
+
+  let heightLeft = imageHeight;
+  let position = margin;
+
+  pdf.addImage(imageData, "PNG", margin, position, imageWidth, imageHeight);
+  heightLeft -= pageContentHeight;
+
+  while (heightLeft > 0) {
+    position = margin - (imageHeight - heightLeft);
+    pdf.addPage();
+    pdf.addImage(imageData, "PNG", margin, position, imageWidth, imageHeight);
+    heightLeft -= pageContentHeight;
+  }
+
+  pdf.save("Sustainability_Green_Energy_Emissions_Report_NWMG_FY2025.pdf");
+}
+
+function App() {
+  const [activeSection, setActiveSection] = useState<CommentarySection>("Executive Summary");
+  const [selectedRegion, setSelectedRegion] = useState<RegionFilter>("All");
+  const [isAgentOpen, setIsAgentOpen] = useState(false);
+  const [commentary, setCommentary] = useState<Record<CommentarySection, string>>(() => {
+    const stored = window.localStorage.getItem("rayfin-sustainability-commentary");
+    return stored ? JSON.parse(stored) : approvedCommentary;
+  });
+  const [publicationState, setPublicationState] = useState("Draft generated from Fabric data");
+  const [question, setQuestion] = useState("");
+  const [conversation, setConversation] = useState<ReportQuestion[]>([
+    {
+      question: "What is the headline sustainability message?",
+      answer:
+        "Northwind Manufacturing Group reduced emissions by 18.12% year-over-year, exceeded its annual target, and improved renewable energy adoption and sustainability score.",
+      source: "SustainabilityLakehouse: Emissions, EnergyUsage, SustainabilityTargets",
+    },
+  ]);
+
+  const selectedMetrics = getCurrentMetrics(selectedRegion);
+  const regionRows = selectedRegion === "All"
+    ? emissionsByRegion
+    : emissionsByRegion.filter((row) => row.region === selectedRegion);
+  const scopeTotal = useMemo(
+    () => emissionsByScope.reduce((sum, item) => sum + item.tonnes, 0),
+    [],
+  );
+
+  function updateCommentary(value: string) {
+    setCommentary((current) => {
+      const next = { ...current, [activeSection]: value };
+      window.localStorage.setItem("rayfin-sustainability-commentary", JSON.stringify(next));
+      setPublicationState("Edited commentary written back for approval");
+      return next;
+    });
+  }
+
+  function askDataAgent(nextQuestion = question) {
+    const trimmed = nextQuestion.trim();
+    if (!trimmed) {
+      return;
+    }
+
+    setConversation((current) => [
+      {
+        question: trimmed,
+        answer: answerReportQuestion(trimmed, selectedRegion),
+        source: `SustainabilityLakehouse selected view: ${getCurrentMetrics(selectedRegion).label}`,
+      },
+      ...current,
+    ]);
+    setQuestion("");
+  }
+
+  async function approveForPublication() {
+    setPublicationState("Approved for Rayfin PDF publication");
+    await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    await downloadPdfFromRenderedApp();
+  }
+
+  return (
+    <>
+      <nav className="topbar export-hidden" aria-label="Report sections">
+        <ComputacenterLogo compact />
+        <div className="topbar-links">
+          <a href="#scorecard">Scorecard</a>
+          <a href="#emissions-map">Emissions map</a>
+          <a href="#report-preview">Report</a>
+          <button onClick={() => setIsAgentOpen(true)} type="button">Data agent</button>
+          <a href="#writeback">Commentary</a>
+        </div>
+      </nav>
+
+      <main className="app-shell">
+      <section className="hero">
+        <div>
+          <ComputacenterLogo />
+          <p className="eyebrow">Helping our customers change the world</p>
+          <h1>Sustainability & Green Energy Emissions Report</h1>
+          <p className="hero-copy">
+            Explore how Computacenter can turn governed Fabric sustainability data into a
+            customer-ready Rayfin report with regional insight, AI-assisted commentary and PDF publication.
+          </p>
+          <div className="hero-actions">
+            <a className="button primary" href="#report-preview">View report preview</a>
+            <button className="button secondary" onClick={() => setIsAgentOpen(true)} type="button">Ask Data Agent</button>
+            <a className="button secondary" href="#writeback">Edit commentary</a>
+          </div>
+        </div>
+        <aside className="cover-card">
+          <span>Customer</span>
+          <strong>{metrics.customer}</strong>
+          <span>Reporting period</span>
+          <strong>{metrics.period}</strong>
+          <span>Publication state</span>
+          <strong>{publicationState}</strong>
+        </aside>
+      </section>
+
+      <section className="panel export-hidden" id="emissions-map">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Regional emissions map</p>
+            <h2>Select a country to update the report view</h2>
+          </div>
+          <span className="pill">Fabric Maps-style regional filter</span>
+        </div>
+        <div className="region-layout">
+          <fieldset className="region-selector">
+            <legend>Region / country</legend>
+            {(["All", "UK", "Germany", "France"] as RegionFilter[]).map((region) => (
+              <label className="radio-card" key={region}>
+                <input
+                  type="radio"
+                  name="region"
+                  value={region}
+                  checked={selectedRegion === region}
+                  onChange={() => setSelectedRegion(region)}
+                />
+                <span>{region === "All" ? "All regions" : region}</span>
+              </label>
+            ))}
+          </fieldset>
+          <div className="map-card fabric-map" aria-label="Fabric Maps real map preview">
+            <FabricMap selectedRegion={selectedRegion} onSelectRegion={setSelectedRegion} />
+            <div className="map-caption">
+              Interactive map surface for demo. Production pattern: Fabric Maps / Azure Maps visual bound to SustainabilityLakehouse geography.
+            </div>
+          </div>
+          <div className="region-summary">
+            <h3>{selectedMetrics.label}</h3>
+            <p>{formatNumber(selectedMetrics.totalEmissions)} tCO2e in FY2025, with a {selectedMetrics.reductionPct}% year-over-year reduction.</p>
+            <p>Renewable energy is {selectedMetrics.renewableEnergy}% and the sustainability score is {selectedMetrics.sustainabilityScore}.</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="grid kpi-grid" id="scorecard" aria-label="Sustainability scorecard">
+        <Kpi title="Selected view" value={selectedMetrics.label} delta={`${metrics.customer}`} />
+        <Kpi title="Total emissions" value={`${formatNumber(selectedMetrics.totalEmissions)} tCO2e`} delta={`${selectedMetrics.reductionPct}% reduction`} />
+        <Kpi title="Renewable energy" value={`${selectedMetrics.renewableEnergy}%`} delta="FY2025 selected view" />
+        <Kpi title="Sustainability score" value={`${selectedMetrics.sustainabilityScore}`} delta="Improving trajectory" />
+        <Kpi title="Net-zero target" value={`${metrics.netZeroTarget}`} delta="On track" />
+      </section>
+
+      <section className="panel" id="report-preview">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Rayfin document preview</p>
+            <h2>Brochure-style report page</h2>
+          </div>
+          <span className="pill">Current: secure PDF generation</span>
+        </div>
+        <div className="report-page">
+          <header className="report-header">
+            <div>
+              <ComputacenterLogo compact />
+              <h3>{metrics.customer}</h3>
+            </div>
+            <div className="report-period">{metrics.period}</div>
+          </header>
+          <article>
+            <h4>Executive Summary</h4>
+            <p>{commentary["Executive Summary"]}</p>
+          </article>
+          <div className="report-columns">
+            <ChartCard title="Emissions by region" items={regionRows.map((row) => ({
+              label: row.region,
+              value: row.fy2025,
+              max: row.fy2024,
+              suffix: " tCO2e",
+            }))} />
+            <ChartCard title="Scope Analysis - All markets" items={emissionsByScope.map((row) => ({
+              label: row.scope,
+              value: row.tonnes,
+              max: scopeTotal,
+              suffix: " tCO2e",
+            }))} />
+          </div>
+          <article className="recommendations-block">
+            <h4>Recommendations</h4>
+            <p>{commentary.Recommendations}</p>
+          </article>
+        </div>
+      </section>
+
+      <section className="panel export-hidden" id="writeback">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Commentary write-back</p>
+            <h2>Review, edit, approve, publish</h2>
+            <p className="section-description">Review AI-generated commentary, refine the wording, and publish the approved customer-ready PDF.</p>
+          </div>
+          <span className="pill">Rayfin + Fabric workflow</span>
+        </div>
+        <div className="writeback-layout">
+          <div className="commentary-source">
+            <h3>AI-generated original</h3>
+            <p>{originalCommentary[activeSection]}</p>
+            <div className="tab-row commentary-tabs">
+              {(["Executive Summary", "Recommendations"] as CommentarySection[]).map((section) => (
+                <button
+                  className={section === activeSection ? "tab active" : "tab"}
+                  key={section}
+                  onClick={() => setActiveSection(section)}
+                >
+                  {section}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="commentary-editor">
+            <label htmlFor="commentary-editor">Edited commentary written back to ReportCommentary</label>
+            <textarea
+              id="commentary-editor"
+              value={commentary[activeSection]}
+              onChange={(event) => updateCommentary(event.target.value)}
+            />
+          </div>
+        </div>
+        <button className="button primary publish-button" onClick={approveForPublication}>Publish to PDF</button>
+      </section>
+      </main>
+
+      <button className="agent-orb export-hidden" onClick={() => setIsAgentOpen(true)} type="button" aria-label="Open CC Agent">
+        <span>CC</span>
+      </button>
+
+      <AgentPanel
+        isOpen={isAgentOpen}
+        question={question}
+        conversation={conversation}
+        onAsk={askDataAgent}
+        onClose={() => setIsAgentOpen(false)}
+        onQuestionChange={setQuestion}
+      />
+    </>
+  );
+}
+
+function ComputacenterLogo({ compact = false }: { compact?: boolean }) {
+  return (
+    <div className={compact ? "cc-logo compact" : "cc-logo"} aria-label="Computacenter logo">
+      <img src="/computacenter-logo.png" alt="Computacenter Services & Solutions" />
+    </div>
+  );
+}
+
+function AgentPanel({
+  isOpen,
+  question,
+  conversation,
+  onAsk,
+  onClose,
+  onQuestionChange,
+}: {
+  isOpen: boolean;
+  question: string;
+  conversation: ReportQuestion[];
+  onAsk: (question?: string) => void;
+  onClose: () => void;
+  onQuestionChange: (question: string) => void;
+}) {
+  return (
+    <div className={isOpen ? "agent-drawer-shell open export-hidden" : "agent-drawer-shell export-hidden"} aria-hidden={!isOpen}>
+      <button className="agent-backdrop" onClick={onClose} type="button" aria-label="Close CC Agent" />
+      <aside className="agent-drawer" role="dialog" aria-modal="true" aria-label="CC Agent">
+        <div className="agent-drawer-header">
+          <div>
+            <p className="eyebrow">CC Agent</p>
+            <h2>Ask about the report</h2>
+          </div>
+          <button className="close-button" onClick={onClose} type="button" aria-label="Close">X</button>
+        </div>
+        <p className="agent-context">
+          Answers use the governed Northwind sustainability report dataset and follow the selected regional filter.
+        </p>
+        <label htmlFor="agent-question">Ask about emissions, regions, scopes, targets or commentary</label>
+        <div className="ask-row">
+          <input
+            id="agent-question"
+            value={question}
+            onChange={(event) => onQuestionChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                onAsk();
+              }
+            }}
+            placeholder="e.g. Which region reduced emissions the most?"
+          />
+          <button className="button primary" onClick={() => onAsk()} type="button">Ask</button>
+        </div>
+        <div className="suggestions">
+          {suggestedQuestions.map((suggestion) => (
+            <button className="tab" key={suggestion} onClick={() => onAsk(suggestion)} type="button">
+              {suggestion}
+            </button>
+          ))}
+        </div>
+        <div className="conversation" aria-live="polite">
+          {conversation.map((item) => (
+            <article className="qa-card" key={`${item.question}-${item.answer}`}>
+              <h3>{item.question}</h3>
+              <p>{item.answer}</p>
+              <small>{item.source}</small>
+            </article>
+          ))}
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function FabricMap({
+  selectedRegion,
+  onSelectRegion,
+}: {
+  selectedRegion: RegionFilter;
+  onSelectRegion: (region: RegionFilter) => void;
+}) {
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<atlas.Map | null>(null);
+  const markersRef = useRef<atlas.HtmlMarker[]>([]);
+
+  useEffect(() => {
+    if (!mapContainerRef.current || mapRef.current) {
+      return;
+    }
+
+    const map = new atlas.Map(mapContainerRef.current, {
+      center: [2.5, 50.7],
+      zoom: 4,
+      minZoom: 3,
+      maxZoom: 8,
+      style: "grayscale_light",
+      language: "en-GB",
+      view: "Auto",
+      showFeedbackLink: false,
+      showLogo: false,
+      authOptions: {
+        authType: "aad",
+        clientId: azureMapsConfig.clientId,
+        aadAppId: azureMapsConfig.aadAppId,
+        aadTenant: azureMapsConfig.aadTenant,
+      },
+    });
+
+    mapRef.current = map;
+
+    return () => {
+      markersRef.current.forEach((marker) => map.markers.remove(marker));
+      markersRef.current = [];
+      map.dispose();
+      mapRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) {
+      return;
+    }
+
+    markersRef.current.forEach((marker) => map.markers.remove(marker));
+    markersRef.current = [];
+
+    emissionsByRegion.forEach((item) => {
+      const isActive = selectedRegion === "All" || selectedRegion === item.region;
+      const marker = new atlas.HtmlMarker({
+        position: item.coordinates,
+        pixelOffset: [0, -24],
+        htmlContent: `<button class="${isActive ? "fabric-map-marker active" : "fabric-map-marker"}" type="button"><span>${item.region}</span><strong>${item.reduction}%</strong></button>`,
+      });
+
+      map.markers.add(marker);
+      map.events.add("click", marker, () => onSelectRegion(item.region));
+      markersRef.current.push(marker);
+    });
+  }, [onSelectRegion, selectedRegion]);
+
+  return <div className="fabric-map-canvas" ref={mapContainerRef} />;
+}
+
+function Kpi({ title, value, delta }: { title: string; value: string; delta: string }) {
+  return (
+    <article className="kpi-card">
+      <span>{title}</span>
+      <strong>{value}</strong>
+      <small>{delta}</small>
+    </article>
+  );
+}
+
+function ChartCard({
+  title,
+  items,
+}: {
+  title: string;
+  items: Array<{ label: string; value: number; max: number; suffix: string }>;
+}) {
+  return (
+    <div className="chart-card">
+      <h4>{title}</h4>
+      {items.map((item) => (
+        <div className="bar-row" key={item.label}>
+          <span>{item.label}</span>
+          <div className="bar-track">
+            <div className="bar-fill" style={{ width: `${Math.max(8, (item.value / item.max) * 100)}%` }} />
+          </div>
+          <small>{formatNumber(item.value)}{item.suffix}</small>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(<App />);
