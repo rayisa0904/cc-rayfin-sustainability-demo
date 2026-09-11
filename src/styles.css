@@ -2124,6 +2124,84 @@ h2 {
   font-size: 30px;
 }
 
+/* Shape pass: make the dashboard feel softer and more circular. */
+.hero .button.secondary,
+.hero .button.secondary:hover,
+.hero .button.secondary:focus-visible {
+  border-color: rgba(255, 255, 255, 0.42);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.button,
+.tab,
+.topbar-links a,
+.topbar-links button,
+.filter-chip,
+.chip-row,
+.filter-group > strong,
+.period-slider input[type="range"]::-webkit-slider-runnable-track,
+.period-slider input[type="range"]::-moz-range-track,
+.period-slider input[type="range"]::-moz-range-progress,
+.pill,
+.live-pill,
+textarea,
+input,
+.radio-card,
+.map-caption,
+.close-button,
+.widget-actions button,
+.widget-actions a,
+.agent-suggestion {
+  border-radius: 999px;
+}
+
+.hero,
+.cover-card,
+.kpi-card,
+.panel,
+.message-card,
+.chart-card,
+.theme-strip article,
+.qa-card,
+.generated-widget,
+.empty-widget-state,
+.filter-strip,
+.analytics-card,
+.report-page,
+.region-selector,
+.map-card,
+.region-summary,
+.commentary-source,
+.commentary-editor,
+.agent-prompt,
+.ai-module-hero,
+.ai-module-tabs,
+.ai-module-actions,
+.focus-card,
+.widget-table-wrap,
+.widget-insights,
+.widget-callout,
+.narrative-card,
+.agent-identity,
+.focus-icon {
+  border-radius: 18px;
+}
+
+.fabric-map-marker,
+.map-pin {
+  border-radius: 14px;
+}
+
+.bar-track,
+.dual-track,
+.horizontal-bar .bar-track,
+.progress-line,
+.progress-line i,
+.bar-fill {
+  border-radius: 999px;
+}
+
 .agent-drawer .conversation {
   max-height: none;
   min-height: 0;

@@ -1128,10 +1128,9 @@ function App() {
         <div className="ai-module-tabs">
           <span className="tab active">All ({aiWidgets.length})</span>
           <span className="tab">Charts ({aiWidgets.length})</span>
-          <span className="tab">Simulators (0)</span>
         </div>
         <div className="ai-module-actions">
-          <p>Want to add more modules? Chat with the AI to create charts or report simulators.</p>
+          <p>Want to add more modules? Chat with the AI to create more dynamic sustainability charts.</p>
           <button className="button secondary" onClick={reloadWidgets} type="button" disabled={aiWidgets.length === 0}>Reload All</button>
         </div>
         {aiWidgets.length > 0 ? (
