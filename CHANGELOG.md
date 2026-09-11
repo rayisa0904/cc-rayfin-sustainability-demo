@@ -2,6 +2,15 @@
 
 This document records source-controlled changes for the Computacenter Rayfin/Fabric sustainability demo app.
 
+## 2026-09-11 - Direct Fabric MCP chat attempt
+
+### What changed
+
+- Added direct browser MCP support using the Fabric Data Agent MCP URL from `mcp.json`.
+- Added MSAL browser authentication for `https://api.fabric.microsoft.com/.default` so the Fabric App can attach a Fabric bearer token to MCP calls.
+- Made direct MCP the primary Rayfin Agent chat path using the JSON-RPC `initialize`, `tools/list`, and `tools/call` flow, with the Azure MCP proxy kept as fallback.
+- Confirmed the Fabric Data Agent MCP endpoint allows CORS from the Fabric app origin.
+
 ## 2026-09-11 - Fabric Data Agent MCP proxy
 
 ### What changed

@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
+import { InteractionRequiredAuthError, PublicClientApplication } from "@azure/msal-browser";
 import "./styles.css";
 
 type CommentarySection = "Executive Summary" | "Recommendations";
@@ -66,11 +67,26 @@ const fabricDataAgent = {
   workspaceId: "5bd3739d-fb59-433e-9a1a-b2ff99327412",
   itemId: "d9f9f277-a29b-4241-add2-6e393dabf623",
   tenantId: "d81a2d8c-e3b8-45b2-b235-19e6c7d90d09",
+  mcpUrl:
+    "https://api.fabric.microsoft.com/v1/mcp/workspaces/5bd3739d-fb59-433e-9a1a-b2ff99327412/dataagents/d9f9f277-a29b-4241-add2-6e393dabf623/agent",
 };
 
 const dataAgentProxyUrl =
   import.meta.env.VITE_DATA_AGENT_PROXY_URL ??
   "https://cc-fabric-agent-proxy-65cec569.azurewebsites.net/api/data-agent/ask";
+
+const msalClient = new PublicClientApplication({
+  auth: {
+    clientId: azureMapsConfig.aadAppId,
+    authority: `https://login.microsoftonline.com/${fabricDataAgent.tenantId}`,
+    redirectUri: window.location.origin,
+  },
+  cache: {
+    cacheLocation: "localStorage",
+  },
+});
+
+const msalReady = msalClient.initialize();
 
 const emissionsByScope = [
   { scope: "Scope 1", tonnes: 11299 },
@@ -179,6 +195,17 @@ function getAgentSources() {
   return ["ESG semantic model · certified", "Row-level security: UK / DE / FR"];
 }
 
+function buildScopedAgentQuestion(question: string, selectedRegion: RegionFilter) {
+  const regionScope = selectedRegion === "All" ? "all countries" : selectedRegion;
+  return [
+    "You are answering from the Computacenter sustainability report demo.",
+    "Customer: Northwind Manufacturing Group.",
+    "Reporting scope: FY2024-FY2025, Scope 1, Scope 2, Scope 3, UK, Germany and France.",
+    `Current page filter: ${regionScope}.`,
+    `User question: ${question}`,
+  ].join("\n");
+}
+
 function formatWidgetTimestamp() {
   return new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
@@ -274,6 +301,106 @@ function buildAiWidget(question: string, selectedRegion: RegionFilter): AiWidget
 }
 
 async function askFabricDataAgent(question: string, selectedRegion: RegionFilter) {
+  try {
+    return await askFabricDataAgentDirect(question, selectedRegion);
+  } catch (error) {
+    console.warn("Direct Fabric Data Agent MCP call failed; falling back to proxy.", error);
+  }
+
+  return askFabricDataAgentViaProxy(question, selectedRegion);
+}
+
+async function askFabricDataAgentDirect(question: string, selectedRegion: RegionFilter) {
+  const token = await acquireFabricToken();
+  await postMcpRequest(token, 1, "initialize", {
+    protocolVersion: "2025-03-26",
+    capabilities: {},
+    clientInfo: { name: "cc-rayfin-sustainability-fabric-app", version: "1.0.0" },
+  });
+
+  const toolsResult = await postMcpRequest(token, 2, "tools/list", {});
+  const tool = toolsResult.result?.tools?.[0];
+  if (!tool) {
+    throw new Error(`${fabricDataAgent.name} did not expose an MCP tool.`);
+  }
+
+  const questionArg = Object.keys(tool.inputSchema?.properties ?? {})[0] ?? "userQuestion";
+  const callResult = await postMcpRequest(token, 3, "tools/call", {
+    name: tool.name,
+    arguments: {
+      [questionArg]: buildScopedAgentQuestion(question, selectedRegion),
+    },
+  });
+
+  if (callResult.result?.isError) {
+    throw new Error(`${fabricDataAgent.name} returned an MCP tool error.`);
+  }
+
+  const answer = (callResult.result?.content ?? [])
+    .filter((block: { type?: string; text?: string }) => block.type === "text" && typeof block.text === "string")
+    .map((block: { text: string }) => block.text)
+    .join("\n")
+    .trim();
+
+  if (!answer) {
+    throw new Error(`${fabricDataAgent.name} returned an empty answer.`);
+  }
+
+  return answer;
+}
+
+async function postMcpRequest(
+  accessToken: string,
+  id: number,
+  method: "initialize" | "tools/list" | "tools/call",
+  params: Record<string, unknown>,
+) {
+  const response = await fetch(fabricDataAgent.mcpUrl, {
+    method: "POST",
+    headers: {
+      "Accept": "application/json, text/event-stream",
+      "Authorization": `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id,
+      method,
+      params,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`MCP ${method} failed with status ${response.status}: ${await response.text()}`);
+  }
+
+  return response.json();
+}
+
+async function acquireFabricToken() {
+  await msalReady;
+  await msalClient.handleRedirectPromise();
+
+  const scopes = ["https://api.fabric.microsoft.com/.default"];
+  const account = msalClient.getActiveAccount() ?? msalClient.getAllAccounts()[0];
+  if (account) {
+    msalClient.setActiveAccount(account);
+    try {
+      const silentResult = await msalClient.acquireTokenSilent({ scopes, account });
+      return silentResult.accessToken;
+    } catch (error) {
+      if (!(error instanceof InteractionRequiredAuthError)) {
+        console.warn("Silent Fabric token acquisition failed; opening popup.", error);
+      }
+    }
+  }
+
+  const popupResult = await msalClient.acquireTokenPopup({ scopes, account: account ?? undefined });
+  msalClient.setActiveAccount(popupResult.account);
+  return popupResult.accessToken;
+}
+
+async function askFabricDataAgentViaProxy(question: string, selectedRegion: RegionFilter) {
   const response = await fetch(dataAgentProxyUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
