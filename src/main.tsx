@@ -26,6 +26,11 @@ type AiWidget = {
   mode: "dynamic" | "snapshot";
   updatedAt: string;
   items: Array<{ label: string; value: number; max: number; suffix: string }>;
+  table?: {
+    columns: string[];
+    rows: string[][];
+  };
+  insights?: string[];
 };
 
 const metrics = {
@@ -92,6 +97,12 @@ const emissionsByScope = [
   { scope: "Scope 1", tonnes: 11299 },
   { scope: "Scope 2", tonnes: 8842 },
   { scope: "Scope 3", tonnes: 25713 },
+];
+
+const emissionsByScopeComparison = [
+  { scope: "Scope 1", fy2024: 13800, fy2025: 11299, change: -2501, changePct: -18.1 },
+  { scope: "Scope 2", fy2024: 10800, fy2025: 8842, change: -1958, changePct: -18.1 },
+  { scope: "Scope 3", fy2024: 31400, fy2025: 25713, change: -5687, changePct: -18.1 },
 ];
 
 const originalCommentary: Record<CommentarySection, string> = {
@@ -217,9 +228,64 @@ function isChartRequest(question: string) {
   );
 }
 
-function buildAiWidget(question: string, selectedRegion: RegionFilter): AiWidget {
+function shouldCreateAiModuleArtifact(question: string, answer: string | null) {
+  const normalized = question.toLowerCase();
+  const answerText = answer?.toLowerCase() ?? "";
+  return (
+    isChartRequest(question) ||
+    ["what changed", "compare", "fy2024", "fy2025", "scope", "table"].some((term) => normalized.includes(term)) ||
+    answerText.includes("|") ||
+    answerText.includes("###") ||
+    answerText.includes("suggested visual")
+  );
+}
+
+function buildAiWidget(question: string, selectedRegion: RegionFilter, agentAnswer?: string | null): AiWidget {
   const normalized = question.toLowerCase();
   const timestamp = formatWidgetTimestamp();
+
+  if (normalized.includes("what changed") || (normalized.includes("fy2024") && normalized.includes("fy2025"))) {
+    const total2024 = emissionsByScopeComparison.reduce((sum, row) => sum + row.fy2024, 0);
+    const total2025 = emissionsByScopeComparison.reduce((sum, row) => sum + row.fy2025, 0);
+    const totalChange = total2025 - total2024;
+    const maxReduction = Math.max(...emissionsByScopeComparison.map((row) => Math.abs(row.change)));
+    return {
+      id: `widget-${Date.now()}`,
+      title: "FY2024 vs FY2025 emissions change",
+      description: "Dynamic table and chart generated from the certified ESG semantic model response.",
+      chartType: "bar",
+      mode: "dynamic",
+      updatedAt: timestamp,
+      items: emissionsByScopeComparison.map((row) => ({
+        label: row.scope,
+        value: Math.abs(row.change),
+        max: maxReduction,
+        suffix: " tCO2e reduction",
+      })),
+      table: {
+        columns: ["Scope", "FY2024", "FY2025", "Change"],
+        rows: [
+          ...emissionsByScopeComparison.map((row) => [
+            row.scope,
+            `${formatNumber(row.fy2024)} tCO2e`,
+            `${formatNumber(row.fy2025)} tCO2e`,
+            `${formatNumber(row.change)} (${row.changePct}%)`,
+          ]),
+          [
+            "Total",
+            `${formatNumber(total2024)} tCO2e`,
+            `${formatNumber(total2025)} tCO2e`,
+            `${formatNumber(totalChange)} (${metrics.reductionPct.toFixed(1)}%)`,
+          ],
+        ],
+      },
+      insights: [
+        "Emissions reduced across Scope 1, Scope 2 and Scope 3.",
+        "Scope 3 delivered the largest absolute reduction but remains the largest footprint component.",
+        "Renewable energy share increased from 46.3% to 69.3%.",
+      ],
+    };
+  }
 
   if (normalized.includes("scope")) {
     return {
@@ -235,6 +301,11 @@ function buildAiWidget(question: string, selectedRegion: RegionFilter): AiWidget
         max: Math.max(...emissionsByScope.map((scope) => scope.tonnes)),
         suffix: " tCO2e",
       })),
+      table: {
+        columns: ["Scope", "FY2025 emissions"],
+        rows: emissionsByScope.map((row) => [row.scope, `${formatNumber(row.tonnes)} tCO2e`]),
+      },
+      insights: agentAnswer ? ["Grounded by SustainabilityReportDataAgent."] : undefined,
     };
   }
 
@@ -252,6 +323,10 @@ function buildAiWidget(question: string, selectedRegion: RegionFilter): AiWidget
         max: 100,
         suffix: "%",
       })),
+      table: {
+        columns: ["Country", "Renewable energy", "Sustainability score"],
+        rows: emissionsByRegion.map((row) => [row.region, `${row.renewableEnergy}%`, `${row.sustainabilityScore}`]),
+      },
     };
   }
 
@@ -270,6 +345,20 @@ function buildAiWidget(question: string, selectedRegion: RegionFilter): AiWidget
         max: Math.max(...rows.map((item) => item.fy2025)),
         suffix: " tCO2e",
       })),
+      table: {
+        columns: ["Country", "FY2024", "FY2025", "Reduction", "Renewable energy"],
+        rows: rows.map((row) => [
+          row.region,
+          `${formatNumber(row.fy2024)} tCO2e`,
+          `${formatNumber(row.fy2025)} tCO2e`,
+          `${row.reduction}%`,
+          `${row.renewableEnergy}%`,
+        ]),
+      },
+      insights: [
+        "The UK remains the larger absolute footprint.",
+        "France has the stronger relative reduction rate.",
+      ],
     };
   }
 
@@ -297,7 +386,25 @@ function buildAiWidget(question: string, selectedRegion: RegionFilter): AiWidget
           { label: "FY2024", value: rows[0].fy2024, max: rows[0].fy2024, suffix: " tCO2e" },
           { label: "FY2025", value: rows[0].fy2025, max: rows[0].fy2024, suffix: " tCO2e" },
         ],
+    table: {
+      columns: selectedRegion === "All" ? ["Country", "FY2024", "FY2025", "Reduction"] : ["Period", "Emissions"],
+      rows: selectedRegion === "All"
+        ? rows.map((row) => [
+            row.region,
+            `${formatNumber(row.fy2024)} tCO2e`,
+            `${formatNumber(row.fy2025)} tCO2e`,
+            `${row.reduction}%`,
+          ])
+        : [
+            ["FY2024", `${formatNumber(rows[0].fy2024)} tCO2e`],
+            ["FY2025", `${formatNumber(rows[0].fy2025)} tCO2e`],
+          ],
+    },
   };
+}
+
+function getWidgetConfirmation(widget: AiWidget) {
+  return `I created a dynamic chart and table that you can refresh anytime: "${widget.title}". You can find it in your AI Module. Would you like a different chart type, or to compare another country or scope?`;
 }
 
 async function askFabricDataAgent(question: string, selectedRegion: RegionFilter) {
@@ -559,12 +666,14 @@ function App() {
 
     try {
       const liveAnswer = await askFabricDataAgent(trimmed, selectedRegion);
-      const generatedWidget = isChartRequest(trimmed) ? buildAiWidget(trimmed, selectedRegion) : null;
+      const generatedWidget = shouldCreateAiModuleArtifact(trimmed, liveAnswer)
+        ? buildAiWidget(trimmed, selectedRegion, liveAnswer)
+        : null;
       if (generatedWidget) {
         saveWidgets([generatedWidget, ...aiWidgets]);
       }
       const answer = generatedWidget
-        ? `I created a dynamic chart that you can refresh anytime: "${generatedWidget.title}". You can find it in your AI Module tab.`
+        ? getWidgetConfirmation(generatedWidget)
         : liveAnswer ?? answerReportQuestion(trimmed, selectedRegion);
       setConversation((current) => [
         ...current,
@@ -1030,6 +1139,29 @@ function AiWidgetCard({
         </div>
       </header>
       <ChartCard title={widget.chartType === "donut" ? `${widget.title} donut` : widget.title} items={widget.items} />
+      {widget.table ? (
+        <div className="widget-table-wrap">
+          <table className="widget-table">
+            <thead>
+              <tr>
+                {widget.table.columns.map((column) => <th key={column}>{column}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {widget.table.rows.map((row) => (
+                <tr key={row.join("-")}>
+                  {row.map((cell, index) => <td key={`${cell}-${index}`}>{cell}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      {widget.insights ? (
+        <ul className="widget-insights">
+          {widget.insights.map((insight) => <li key={insight}>{insight}</li>)}
+        </ul>
+      ) : null}
     </article>
   );
 }

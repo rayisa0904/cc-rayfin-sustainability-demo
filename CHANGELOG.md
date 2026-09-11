@@ -2,6 +2,15 @@
 
 This document records source-controlled changes for the Computacenter Rayfin/Fabric sustainability demo app.
 
+## 2026-09-11 - Route structured Data Agent output to AI Module
+
+### What changed
+
+- Updated Rayfin Agent so Data Agent responses that need tables or charts create AI Module artifacts instead of rendering long raw markdown in the chat drawer.
+- Added AI Module tables and insight panels alongside generated charts.
+- Added SecureBank-style confirmation copy when a dynamic artifact is created.
+- Added a specific FY2024 vs FY2025 emissions-change artifact with scope table, reduction chart, and executive insights.
+
 ## 2026-09-11 - Direct Fabric MCP chat attempt
 
 ### What changed

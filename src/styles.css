@@ -501,6 +501,48 @@ label {
   box-shadow: none;
 }
 
+.widget-table-wrap {
+  overflow: auto;
+  margin: 0 16px 16px;
+  border: 1px solid var(--cp-border);
+  border-radius: 5px;
+}
+
+.widget-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--cp-surface);
+  font-size: 13px;
+}
+
+.widget-table th,
+.widget-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--cp-border);
+  text-align: left;
+}
+
+.widget-table th {
+  background: var(--cp-surface-soft);
+  color: var(--cp-text);
+  font-weight: 800;
+}
+
+.widget-table tr:last-child td {
+  border-bottom: 0;
+  font-weight: 800;
+}
+
+.widget-insights {
+  margin: 0 16px 18px;
+  padding: 14px 16px 14px 32px;
+  border: 1px solid var(--cp-border);
+  border-radius: 5px;
+  background: var(--cp-bg-elevated);
+  color: var(--cp-text-muted);
+  line-height: 1.45;
+}
+
 .empty-widget-state {
   padding: 22px;
   background: var(--cp-bg-elevated);
