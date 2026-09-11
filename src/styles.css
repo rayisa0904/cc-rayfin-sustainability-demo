@@ -68,6 +68,8 @@ body {
     var(--cp-bg);
   color: var(--cp-text);
   font-family: "Segoe UI", Aptos, Calibri, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
 }
 
 a {
@@ -75,9 +77,10 @@ a {
 }
 
 .app-shell {
-  max-width: 1440px;
+  width: min(100% - 32px, 1680px);
+  max-width: 1680px;
   margin: 0 auto;
-  padding: 24px 32px 56px;
+  padding: 24px 16px 56px;
 }
 
 .topbar {
@@ -90,7 +93,7 @@ a {
   gap: 16px;
   width: 100%;
   margin: 0;
-  padding: 12px 32px;
+  padding: 14px 28px;
   border: 0;
   border-bottom: 1px solid var(--cp-border);
   border-radius: 0;
@@ -103,7 +106,7 @@ a {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-width: 250px;
+  min-width: 280px;
   color: var(--cp-text);
   text-decoration: none;
 }
@@ -113,7 +116,7 @@ a {
 }
 
 .topbar-brand .cc-logo img {
-  width: 118px;
+  width: 132px;
 }
 
 .brand-copy {
@@ -124,13 +127,13 @@ a {
 }
 
 .topbar-brand strong {
-  font-size: 15px;
+  font-size: 17px;
   line-height: 1;
 }
 
 .brand-copy > span {
   color: var(--cp-text-muted);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.2;
   opacity: 0.9;
@@ -147,11 +150,11 @@ a {
 .topbar-links button {
   border-radius: 5px;
   border: 0;
-  padding: 8px 10px;
+  padding: 9px 12px;
   background: var(--cp-surface-soft);
   color: var(--cp-text);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
@@ -177,10 +180,10 @@ a {
   z-index: 19;
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 20px;
   align-items: center;
   margin-bottom: 24px;
-  padding: 12px 18px;
+  padding: 14px 20px;
   border: 1px solid var(--cp-border);
   border-radius: 5px;
   background: var(--cp-panel-strong);
@@ -190,13 +193,13 @@ a {
 
 .filter-group {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   align-items: center;
 }
 
 .filter-group > span {
   color: var(--cp-text-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -208,14 +211,14 @@ a {
   padding: 6px 10px;
   background: var(--cp-surface);
   color: var(--cp-text-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .period-slider {
   display: flex;
   gap: 10px;
   align-items: center;
-  min-width: 238px;
+  min-width: 292px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -225,12 +228,12 @@ a {
 .period-slider output,
 .period-slider span {
   color: var(--cp-text-muted);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 800;
 }
 
 .period-slider input[type="range"] {
-  width: 104px;
+  width: 128px;
   height: 14px;
   margin: 0;
   padding: 0;
@@ -307,11 +310,11 @@ a {
 .filter-chip {
   border: 0;
   border-radius: 5px;
-  padding: 6px 10px;
+  padding: 7px 12px;
   background: transparent;
   color: var(--cp-text-muted);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
   transition: transform 180ms ease, background 180ms ease, color 180ms ease;
