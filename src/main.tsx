@@ -177,6 +177,14 @@ function formatNumber(value: number) {
   return new Intl.NumberFormat("en-GB").format(value);
 }
 
+function formatYearLabel(year: string | number) {
+  return String(year).replace("FY", "");
+}
+
+function getSliderProgress(year: number) {
+  return `${((year - 2021) / 4) * 100}%`;
+}
+
 function getFilteredRegion(region: RegionFilter) {
   return region === "All" ? null : emissionsByRegion.find((item) => item.region === region);
 }
@@ -287,11 +295,11 @@ function answerReportQuestion(question: string, selectedRegion: RegionFilter) {
   const scope3 = emissionsByScope.find((scope) => scope.scope === "Scope 3");
 
   if (normalized.includes("germany") && normalized.includes("scope 2") && normalized.includes("2024")) {
-    return "Germany's Scope 2 position in 2024 reflects a temporary increase in location-based electricity intensity and incomplete renewable certificate coverage before the FY2025 recovery. The recommendation is to extend market-based procurement coverage and lock in renewable supply for remaining German facilities.";
+    return "Germany's Scope 2 position in 2024 reflects a temporary increase in location-based electricity intensity and incomplete renewable certificate coverage before the 2025 recovery. The recommendation is to extend market-based procurement coverage and lock in renewable supply for remaining German facilities.";
   }
 
   if (normalized.includes("2030") || normalized.includes("track")) {
-    return `${metrics.customer} is ahead of the FY2025 annual reduction target, with ${selectedMetrics.reductionPct}% emissions reduction against a ${metrics.targetReductionPct}% target. For the 2030 glide path, Scope 3 remains the dependency to watch because it represents the majority of residual emissions.`;
+    return `${metrics.customer} is ahead of the 2025 annual reduction target, with ${selectedMetrics.reductionPct}% emissions reduction against a ${metrics.targetReductionPct}% target. For the 2030 glide path, Scope 3 remains the dependency to watch because it represents the majority of residual emissions.`;
   }
 
   if (normalized.includes("biggest") && normalized.includes("scope 3")) {
@@ -301,11 +309,11 @@ function answerReportQuestion(question: string, selectedRegion: RegionFilter) {
   if (normalized.includes("compare") && normalized.includes("uk") && normalized.includes("france")) {
     const uk = emissionsByRegion.find((item) => item.region === "UK")!;
     const france = emissionsByRegion.find((item) => item.region === "France")!;
-    return `The UK has the larger FY2025 footprint at ${formatNumber(uk.fy2025)} tCO2e, but France shows the stronger reduction rate at ${france.reduction}% versus the UK's ${uk.reduction}%. UK performance is volume-led, while France is the sharper improvement story.`;
+    return `The UK has the larger 2025 footprint at ${formatNumber(uk.fy2025)} tCO2e, but France shows the stronger reduction rate at ${france.reduction}% versus the UK's ${uk.reduction}%. UK performance is volume-led, while France is the sharper improvement story.`;
   }
 
   if (normalized.includes("region") || normalized.includes("improved")) {
-    return `${bestRegion.region} shows the strongest regional improvement, reducing emissions by ${bestRegion.reduction}% year-over-year to ${formatNumber(bestRegion.fy2025)} tCO2e in FY2025.`;
+    return `${bestRegion.region} shows the strongest regional improvement, reducing emissions by ${bestRegion.reduction}% year-over-year to ${formatNumber(bestRegion.fy2025)} tCO2e in 2025.`;
   }
 
   if (normalized.includes("scope 3") || normalized.includes("risk") || normalized.includes("supplier")) {
@@ -317,10 +325,10 @@ function answerReportQuestion(question: string, selectedRegion: RegionFilter) {
   }
 
   if (normalized.includes("renewable") || normalized.includes("energy")) {
-    return `${selectedMetrics.label} renewable energy is ${selectedMetrics.renewableEnergy}% in FY2025, supporting the 2040 net-zero pathway.`;
+    return `${selectedMetrics.label} renewable energy is ${selectedMetrics.renewableEnergy}% in 2025, supporting the 2040 net-zero pathway.`;
   }
 
-  return `${metrics.customer} reduced ${selectedMetrics.label} emissions from ${formatNumber(selectedMetrics.priorEmissions)} tCO2e in FY2024 to ${formatNumber(selectedMetrics.totalEmissions)} tCO2e in FY2025, a ${selectedMetrics.reductionPct}% reduction. Sustainability score is ${selectedMetrics.sustainabilityScore}.`;
+  return `${metrics.customer} reduced ${selectedMetrics.label} emissions from ${formatNumber(selectedMetrics.priorEmissions)} tCO2e in 2024 to ${formatNumber(selectedMetrics.totalEmissions)} tCO2e in 2025, a ${selectedMetrics.reductionPct}% reduction. Sustainability score is ${selectedMetrics.sustainabilityScore}.`;
 }
 
 function getAgentSources() {
@@ -332,7 +340,7 @@ function buildScopedAgentQuestion(question: string, selectedRegion: RegionFilter
   return [
     "You are answering from the Computacenter sustainability report demo.",
     "Customer: Northwind Manufacturing Group.",
-    "Reporting scope: FY2024-FY2025, Scope 1, Scope 2, Scope 3, UK, Germany and France.",
+    "Reporting scope: 2024-2025, Scope 1, Scope 2, Scope 3, UK, Germany and France.",
     `Current page filter: ${regionScope}.`,
     `User question: ${question}`,
   ].join("\n");
@@ -372,7 +380,7 @@ function buildAiWidget(question: string, selectedRegion: RegionFilter, agentAnsw
     const maxReduction = Math.max(...emissionsByScopeComparison.map((row) => Math.abs(row.change)));
     return {
       id: `widget-${Date.now()}`,
-      title: "FY2024 vs FY2025 emissions change",
+      title: "2024 vs 2025 emissions change",
       description: "Dynamic table and chart generated from the certified ESG semantic model response.",
       chartType: "bar",
       mode: "dynamic",
@@ -384,7 +392,7 @@ function buildAiWidget(question: string, selectedRegion: RegionFilter, agentAnsw
         suffix: " tCO2e reduction",
       })),
       table: {
-        columns: ["Scope", "FY2024", "FY2025", "Change"],
+        columns: ["Scope", "2024", "2025", "Change"],
         rows: [
           ...emissionsByScopeComparison.map((row) => [
             row.scope,
@@ -423,7 +431,7 @@ function buildAiWidget(question: string, selectedRegion: RegionFilter, agentAnsw
         suffix: " tCO2e",
       })),
       table: {
-        columns: ["Scope", "FY2025 emissions"],
+        columns: ["Scope", "2025 emissions"],
         rows: emissionsByScope.map((row) => [row.scope, `${formatNumber(row.tonnes)} tCO2e`]),
       },
       insights: agentAnswer ? ["Grounded by SustainabilityReportDataAgent."] : undefined,
@@ -467,7 +475,7 @@ function buildAiWidget(question: string, selectedRegion: RegionFilter, agentAnsw
         suffix: " tCO2e",
       })),
       table: {
-        columns: ["Country", "FY2024", "FY2025", "Reduction", "Renewable energy"],
+        columns: ["Country", "2024", "2025", "Reduction", "Renewable energy"],
         rows: rows.map((row) => [
           row.region,
           `${formatNumber(row.fy2024)} tCO2e`,
@@ -491,8 +499,8 @@ function buildAiWidget(question: string, selectedRegion: RegionFilter, agentAnsw
     id: `widget-${Date.now()}`,
     title: selectedRegion === "All" ? "Emissions by country" : `${selectedRegion} emissions trend`,
     description: selectedRegion === "All"
-      ? "Dynamic regional FY2025 emissions breakdown created by Rayfin Agent."
-      : `Dynamic FY2024 to FY2025 emissions view for ${selectedRegion}.`,
+      ? "Dynamic regional 2025 emissions breakdown created by Rayfin Agent."
+      : `Dynamic 2024 to 2025 emissions view for ${selectedRegion}.`,
     chartType: "bar",
     mode: "dynamic",
     updatedAt: timestamp,
@@ -504,11 +512,11 @@ function buildAiWidget(question: string, selectedRegion: RegionFilter, agentAnsw
           suffix: " tCO2e",
         }))
       : [
-          { label: "FY2024", value: rows[0].fy2024, max: rows[0].fy2024, suffix: " tCO2e" },
-          { label: "FY2025", value: rows[0].fy2025, max: rows[0].fy2024, suffix: " tCO2e" },
+          { label: "2024", value: rows[0].fy2024, max: rows[0].fy2024, suffix: " tCO2e" },
+          { label: "2025", value: rows[0].fy2025, max: rows[0].fy2024, suffix: " tCO2e" },
         ],
     table: {
-      columns: selectedRegion === "All" ? ["Country", "FY2024", "FY2025", "Reduction"] : ["Period", "Emissions"],
+      columns: selectedRegion === "All" ? ["Country", "2024", "2025", "Reduction"] : ["Period", "Emissions"],
       rows: selectedRegion === "All"
         ? rows.map((row) => [
             row.region,
@@ -517,8 +525,8 @@ function buildAiWidget(question: string, selectedRegion: RegionFilter, agentAnsw
             `${row.reduction}%`,
           ])
         : [
-            ["FY2024", `${formatNumber(rows[0].fy2024)} tCO2e`],
-            ["FY2025", `${formatNumber(rows[0].fy2025)} tCO2e`],
+            ["2024", `${formatNumber(rows[0].fy2024)} tCO2e`],
+            ["2025", `${formatNumber(rows[0].fy2025)} tCO2e`],
           ],
     },
   };
@@ -942,13 +950,14 @@ function App() {
         <div className="filter-group">
           <span>Period</span>
           <div className="period-slider" aria-label="Draggable reporting period">
-            <output>FY{yearFrom}</output>
+            <output>{yearFrom}</output>
             <input
               aria-label="Period start year"
               max="2025"
               min="2021"
               onChange={(event) => updateYearFrom(Number(event.target.value))}
               step="1"
+              style={{ "--slider-progress": getSliderProgress(yearFrom) } as React.CSSProperties}
               type="range"
               value={yearFrom}
             />
@@ -959,10 +968,11 @@ function App() {
               min="2021"
               onChange={(event) => updateYearTo(Number(event.target.value))}
               step="1"
+              style={{ "--slider-progress": getSliderProgress(yearTo) } as React.CSSProperties}
               type="range"
               value={yearTo}
             />
-            <output>FY{yearTo}</output>
+            <output>{yearTo}</output>
           </div>
         </div>
       </section>
@@ -979,7 +989,7 @@ function App() {
         <div className="grid kpi-grid" aria-label="Sustainability scorecard">
           <Kpi title="Selected view" value={selectedMetrics.label} delta={`${metrics.customer}`} />
           <Kpi title="Total emissions" value={`${formatNumber(selectedMetrics.totalEmissions)} tCO2e`} delta={`${selectedMetrics.reductionPct}% reduction`} />
-          <Kpi title="Renewable energy" value={`${selectedMetrics.renewableEnergy}%`} delta={`FY${yearTo} selected view`} />
+          <Kpi title="Renewable energy" value={`${selectedMetrics.renewableEnergy}%`} delta={`${yearTo} selected view`} />
           <Kpi title="Sustainability score" value={`${selectedMetrics.sustainabilityScore}`} delta="Improving trajectory" />
           <Kpi title="Net-zero target" value={`${metrics.netZeroTarget}`} delta="On track" />
         </div>
@@ -1017,7 +1027,7 @@ function App() {
           </div>
           <div className="region-summary">
             <h3>{selectedMetrics.label}</h3>
-            <p>{formatNumber(selectedMetrics.totalEmissions)} tCO2e in FY2025, with a {selectedMetrics.reductionPct}% year-over-year reduction.</p>
+            <p>{formatNumber(selectedMetrics.totalEmissions)} tCO2e in 2025, with a {selectedMetrics.reductionPct}% year-over-year reduction.</p>
             <p>Renewable energy is {selectedMetrics.renewableEnergy}% and the sustainability score is {selectedMetrics.sustainabilityScore}.</p>
           </div>
         </div>
@@ -1030,7 +1040,7 @@ function App() {
             <h2>Reference-style analytics from Fabric data</h2>
             <p className="section-description">Reusable dashboard visuals for trend, scope mix, Scope 3 concentration and target progress.</p>
           </div>
-          <span className="pill">FY{yearFrom}–FY{yearTo}</span>
+          <span className="pill">{yearFrom}–{yearTo}</span>
         </div>
         <div className="analytics-grid">
           <article className="analytics-card wide">
@@ -1046,7 +1056,7 @@ function App() {
           <article className="analytics-card">
             <div className="analytics-card-header">
               <div>
-                <h3>FY2025 scope mix</h3>
+                <h3>2025 scope mix</h3>
                 <p>Share of reported footprint</p>
               </div>
             </div>
@@ -1095,7 +1105,7 @@ function App() {
             <div className="analytics-card-header">
               <div>
                 <h3>Country scorecard</h3>
-                <p>FY2025 operating comparison</p>
+                <p>2025 operating comparison</p>
               </div>
             </div>
             <CountryTable selectedRegion={selectedRegion} />
@@ -1477,7 +1487,7 @@ function TrendLineChart({ points }: { points: Array<{ year: string; value: numbe
       {points.map((point, index) => (
         <g key={point.year}>
           <circle className="trend-point" cx={x(index)} cy={y(point.value)} r="5" />
-          <text className="chart-label" x={x(index)} y={height - 10} textAnchor="middle">{point.year.replace("FY", "")}</text>
+          <text className="chart-label" x={x(index)} y={height - 10} textAnchor="middle">{formatYearLabel(point.year)}</text>
           <text className="chart-value" x={x(index)} y={y(point.value) - 10} textAnchor="middle">{formatNumber(Math.round(point.value))}</text>
         </g>
       ))}
@@ -1576,7 +1586,7 @@ function CountryTable({ selectedRegion }: { selectedRegion: RegionFilter }) {
       <thead>
         <tr>
           <th>Country</th>
-          <th>FY2025</th>
+          <th>2025</th>
           <th>Reduction</th>
           <th>Score</th>
         </tr>
