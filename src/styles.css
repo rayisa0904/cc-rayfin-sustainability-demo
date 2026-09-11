@@ -68,7 +68,7 @@ body {
     var(--cp-bg);
   color: var(--cp-text);
   font-family: "Segoe UI", Aptos, Calibri, -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: 16px;
+  font-size: 17px;
   line-height: 1.55;
 }
 
@@ -2035,6 +2035,93 @@ input {
     transform: scale(1.07);
     box-shadow: 0 0 0 12px var(--cp-accent-soft), var(--cp-shadow);
   }
+}
+
+/* Readability pass: keep existing hierarchy, but lift small component text across the app. */
+.topbar-brand strong {
+  font-size: 18px;
+}
+
+.brand-copy > span,
+.filter-chip,
+.filter-group > strong,
+.cover-card span,
+.kpi-card span,
+.bar-row small,
+.kpi-card small,
+label,
+.analytics-card-header p,
+.chart-label,
+.chart-value,
+.donut-legend,
+.legend.compact,
+.dual-row,
+.horizontal-bar,
+.focus-card p,
+.focus-card small,
+.country-table,
+.widget-header p,
+.widget-actions,
+.widget-table,
+.source-list,
+.widget-callout span,
+.agent-drawer-header p,
+.agent-context-strip,
+.agent-suggestion,
+.qa-card small {
+  font-size: 14px;
+}
+
+.topbar-links a,
+.topbar-links button,
+.button,
+.tab,
+textarea,
+input,
+.chat-message,
+.section-description,
+.region-summary p,
+.narrative-card p,
+.narrative-card li,
+.qa-card p {
+  font-size: 16px;
+}
+
+.filter-group > span,
+.period-slider output,
+.period-slider span,
+.pill,
+.live-pill,
+.widget-table th,
+.country-table th,
+.map-caption {
+  font-size: 13px;
+}
+
+.eyebrow {
+  font-size: 14px;
+}
+
+.analytics-card-header h3,
+.qa-card h3,
+.widget-title-row h3 {
+  font-size: 19px;
+}
+
+.cover-card strong,
+.theme-strip strong,
+.region-summary h3,
+.donut-total {
+  font-size: 26px;
+}
+
+.kpi-card strong {
+  font-size: 30px;
+}
+
+.report-header h3,
+h2 {
+  font-size: 30px;
 }
 
 .agent-drawer .conversation {
