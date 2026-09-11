@@ -2133,6 +2133,14 @@ h2 {
   color: #ffffff;
 }
 
+.ai-module-hero .button.secondary,
+.ai-module-hero .button.secondary:hover,
+.ai-module-hero .button.secondary:focus-visible {
+  border-color: rgba(255, 255, 255, 0.42);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
 .button,
 .tab,
 .topbar-links a,
@@ -2200,6 +2208,11 @@ input,
 .progress-line i,
 .bar-fill {
   border-radius: 999px;
+}
+
+.commentary-editor,
+.commentary-editor textarea {
+  border-radius: 8px;
 }
 
 .agent-drawer .conversation {
