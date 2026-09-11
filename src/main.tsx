@@ -480,7 +480,10 @@ function App() {
   return (
     <>
       <nav className="topbar export-hidden" aria-label="Report sections">
-        <ComputacenterLogo compact />
+        <a className="topbar-brand" href="#" aria-label="Rayfin ESG Insights Microsoft Fabric home">
+          <strong>Rayfin</strong>
+          <span>ESG Insights · Microsoft Fabric</span>
+        </a>
         <div className="topbar-links">
           <a href="#ai-module">AI Module</a>
           <a href="#scorecard">Scorecard</a>

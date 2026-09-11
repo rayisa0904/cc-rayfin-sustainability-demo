@@ -96,8 +96,25 @@ a {
   box-shadow: 0 0 2px var(--cp-border), 0 1px 2px var(--cp-border);
 }
 
-.topbar .cc-logo {
-  margin-bottom: 0;
+.topbar-brand {
+  display: grid;
+  gap: 2px;
+  min-width: 172px;
+  color: var(--cp-accent-fg);
+  text-decoration: none;
+}
+
+.topbar-brand strong {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.topbar-brand span {
+  color: var(--cp-accent-fg);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  opacity: 0.9;
 }
 
 .topbar-links {
