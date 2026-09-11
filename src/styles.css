@@ -213,14 +213,12 @@ a {
 
 .period-slider {
   display: flex;
-  gap: 6px;
+  gap: 10px;
   align-items: center;
   min-width: 238px;
-  height: 32px;
-  padding: 0 8px;
-  border: 1px solid var(--cp-border);
-  border-radius: 5px;
-  background: var(--cp-surface);
+  padding: 0;
+  border: 0;
+  background: transparent;
   line-height: 1;
 }
 
@@ -232,7 +230,7 @@ a {
 }
 
 .period-slider input[type="range"] {
-  width: 68px;
+  width: 104px;
   height: 14px;
   margin: 0;
   padding: 0;

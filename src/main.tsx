@@ -965,10 +965,6 @@ function App() {
             <output>FY{yearTo}</output>
           </div>
         </div>
-        <div className="filter-group">
-          <span>Basis</span>
-          <strong>Market-based Scope 2</strong>
-        </div>
       </section>
 
       <section className="panel key-indicators-panel" id="scorecard">
