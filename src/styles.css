@@ -257,7 +257,9 @@ h2 {
 .message-card,
 .chart-card,
 .theme-strip article,
-.qa-card {
+.qa-card,
+.generated-widget,
+.empty-widget-state {
   border: 1px solid var(--cp-border);
   border-radius: 5px;
   background: var(--cp-surface);
@@ -272,6 +274,8 @@ h2 {
 .chart-card:hover,
 .theme-strip article:hover,
 .qa-card:hover,
+.generated-widget:hover,
+.empty-widget-state:hover,
 .report-page:hover,
 .region-selector:hover,
 .map-card:hover,
@@ -325,6 +329,174 @@ label {
   display: block;
   margin: 8px 0;
   font-size: 28px;
+}
+
+.ai-module {
+  scroll-margin-top: 86px;
+}
+
+.ai-module-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 18px;
+  padding: 22px;
+  border-radius: 5px;
+  background: var(--cc-gradient-strong);
+  color: var(--cp-accent-fg);
+}
+
+.ai-module-hero .eyebrow,
+.ai-module-hero .section-description {
+  color: var(--cp-accent-fg);
+}
+
+.ai-module-icon,
+.widget-spark {
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  background: var(--cp-sheen);
+  color: var(--cp-accent-fg);
+  font-weight: 800;
+}
+
+.ai-module-icon {
+  width: 54px;
+  height: 54px;
+  font-size: 28px;
+}
+
+.ai-module-tabs,
+.ai-module-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+  padding: 12px;
+  border: 1px solid var(--cp-border);
+  border-radius: 5px;
+  background: var(--cp-panel-strong);
+}
+
+.ai-module-tabs {
+  justify-content: flex-start;
+}
+
+.ai-module-actions p {
+  margin: 0;
+  color: var(--cp-text-muted);
+}
+
+.widget-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.generated-widget {
+  overflow: hidden;
+  padding: 0;
+}
+
+.widget-header {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 18px 18px 12px;
+  border-bottom: 1px solid var(--cp-border);
+}
+
+.widget-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.widget-title-row h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.widget-header p {
+  margin: 8px 0 0;
+  color: var(--cp-text-muted);
+  line-height: 1.35;
+}
+
+.widget-spark {
+  width: 34px;
+  height: 34px;
+  background: var(--cp-accent-soft);
+  color: var(--cp-accent);
+}
+
+.live-pill {
+  border: 1px solid var(--cp-success);
+  border-radius: 5px;
+  padding: 2px 7px;
+  color: var(--cp-success);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.widget-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+  color: var(--cp-text-soft);
+  font-size: 12px;
+}
+
+.widget-actions button,
+.widget-actions a {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid var(--cp-border);
+  border-radius: 5px;
+  background: var(--cp-surface);
+  color: var(--cp-text-muted);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+
+.widget-actions button:hover,
+.widget-actions a:hover {
+  transform: translateY(-1px);
+  border-color: var(--cp-accent);
+  color: var(--cp-accent);
+}
+
+.generated-widget .chart-card {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.empty-widget-state {
+  padding: 22px;
+  background: var(--cp-bg-elevated);
+}
+
+.empty-widget-state strong {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.empty-widget-state p {
+  margin: 0;
+  color: var(--cp-text-muted);
 }
 
 .theme-strip {
@@ -906,6 +1078,29 @@ input {
   font-size: 12px;
 }
 
+.widget-callout {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--cp-accent);
+  border-radius: 5px;
+  background: var(--cp-accent-soft);
+  color: var(--cp-text);
+  text-decoration: none;
+  transition: transform 180ms ease, background 180ms ease;
+}
+
+.widget-callout:hover {
+  transform: translateY(-1px);
+  background: var(--cp-surface);
+}
+
+.widget-callout span {
+  color: var(--cp-text-muted);
+  font-size: 12px;
+}
+
 .source-list strong,
 .agent-context-strip strong,
 .agent-suggestion {
@@ -1156,6 +1351,8 @@ input {
   .region-layout,
   .report-columns,
   .writeback-layout,
+  .widget-grid,
+  .ai-module-hero,
   .agent-layout,
   .two-col {
     grid-template-columns: 1fr;

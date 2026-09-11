@@ -2,6 +2,16 @@
 
 This document records source-controlled changes for the Computacenter Rayfin/Fabric sustainability demo app.
 
+## 2026-09-11 - AI Module generated charts
+
+### What changed
+
+- Added an `AI Module` tab/section to mirror the SecureBank generative dashboard pattern.
+- Updated Rayfin Agent so chart, graph, breakdown, or visualisation requests create dynamic chart widgets in the AI Module.
+- Added generated-widget cards with live status, refresh, open, and delete actions.
+- Added chat callouts that tell users when a dynamic widget has been created and link them to the AI Module.
+- Persisted generated AI Module widgets in browser local storage for the demo session.
+
 ## 2026-09-10 - Rayfin Agent chat panel
 
 ### What changed

@@ -14,6 +14,17 @@ type AgentMessage = {
   role: "agent" | "user";
   content: string;
   sources?: string[];
+  widgetId?: string;
+};
+
+type AiWidget = {
+  id: string;
+  title: string;
+  description: string;
+  chartType: "bar" | "donut";
+  mode: "dynamic" | "snapshot";
+  updatedAt: string;
+  items: Array<{ label: string; value: number; max: number; suffix: string }>;
 };
 
 const metrics = {
@@ -164,6 +175,100 @@ function getAgentSources() {
   return ["ESG semantic model · certified", "Row-level security: UK / DE / FR"];
 }
 
+function formatWidgetTimestamp() {
+  return new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+
+function isChartRequest(question: string) {
+  const normalized = question.toLowerCase();
+  return ["chart", "graph", "visual", "visualise", "visualize", "breakdown", "plot"].some((term) =>
+    normalized.includes(term),
+  );
+}
+
+function buildAiWidget(question: string, selectedRegion: RegionFilter): AiWidget {
+  const normalized = question.toLowerCase();
+  const timestamp = formatWidgetTimestamp();
+
+  if (normalized.includes("scope")) {
+    return {
+      id: `widget-${Date.now()}`,
+      title: "Scope emissions breakdown",
+      description: "Dynamic Scope 1, 2 and 3 emissions chart generated from the report semantic model.",
+      chartType: "bar",
+      mode: "dynamic",
+      updatedAt: timestamp,
+      items: emissionsByScope.map((row) => ({
+        label: row.scope,
+        value: row.tonnes,
+        max: Math.max(...emissionsByScope.map((scope) => scope.tonnes)),
+        suffix: " tCO2e",
+      })),
+    };
+  }
+
+  if (normalized.includes("renewable") || normalized.includes("energy")) {
+    return {
+      id: `widget-${Date.now()}`,
+      title: "Renewable energy by country",
+      description: "Dynamic renewable electricity adoption view for UK, Germany and France.",
+      chartType: "bar",
+      mode: "dynamic",
+      updatedAt: timestamp,
+      items: emissionsByRegion.map((row) => ({
+        label: row.region,
+        value: row.renewableEnergy,
+        max: 100,
+        suffix: "%",
+      })),
+    };
+  }
+
+  if (normalized.includes("compare") && normalized.includes("uk") && normalized.includes("france")) {
+    const rows = emissionsByRegion.filter((row) => row.region === "UK" || row.region === "France");
+    return {
+      id: `widget-${Date.now()}`,
+      title: "UK vs France emissions comparison",
+      description: "Dynamic comparison chart generated from the Rayfin Agent conversation.",
+      chartType: "bar",
+      mode: "dynamic",
+      updatedAt: timestamp,
+      items: rows.map((row) => ({
+        label: row.region,
+        value: row.fy2025,
+        max: Math.max(...rows.map((item) => item.fy2025)),
+        suffix: " tCO2e",
+      })),
+    };
+  }
+
+  const rows = selectedRegion === "All"
+    ? emissionsByRegion
+    : emissionsByRegion.filter((row) => row.region === selectedRegion);
+
+  return {
+    id: `widget-${Date.now()}`,
+    title: selectedRegion === "All" ? "Emissions by country" : `${selectedRegion} emissions trend`,
+    description: selectedRegion === "All"
+      ? "Dynamic regional FY2025 emissions breakdown created by Rayfin Agent."
+      : `Dynamic FY2024 to FY2025 emissions view for ${selectedRegion}.`,
+    chartType: "bar",
+    mode: "dynamic",
+    updatedAt: timestamp,
+    items: selectedRegion === "All"
+      ? rows.map((row) => ({
+          label: row.region,
+          value: row.fy2025,
+          max: Math.max(...emissionsByRegion.map((item) => item.fy2024)),
+          suffix: " tCO2e",
+        }))
+      : [
+          { label: "FY2024", value: rows[0].fy2024, max: rows[0].fy2024, suffix: " tCO2e" },
+          { label: "FY2025", value: rows[0].fy2025, max: rows[0].fy2024, suffix: " tCO2e" },
+        ],
+  };
+}
+
 async function askFabricDataAgent(question: string, selectedRegion: RegionFilter) {
   const endpoint = import.meta.env.VITE_FABRIC_DATA_AGENT_ENDPOINT as string | undefined;
   if (!endpoint) {
@@ -257,6 +362,10 @@ function App() {
   const [publicationState, setPublicationState] = useState("Draft generated from Fabric data");
   const [question, setQuestion] = useState("");
   const [isAgentThinking, setIsAgentThinking] = useState(false);
+  const [aiWidgets, setAiWidgets] = useState<AiWidget[]>(() => {
+    const stored = window.localStorage.getItem("rayfin-sustainability-ai-widgets");
+    return stored ? JSON.parse(stored) : [];
+  });
   const [conversation, setConversation] = useState<AgentMessage[]>([
     {
       id: "welcome",
@@ -275,6 +384,28 @@ function App() {
     () => emissionsByScope.reduce((sum, item) => sum + item.tonnes, 0),
     [],
   );
+
+  function saveWidgets(nextWidgets: AiWidget[]) {
+    setAiWidgets(nextWidgets);
+    window.localStorage.setItem("rayfin-sustainability-ai-widgets", JSON.stringify(nextWidgets));
+  }
+
+  function refreshWidget(widgetId: string) {
+    saveWidgets(aiWidgets.map((widget) =>
+      widget.id === widgetId
+        ? { ...widget, updatedAt: formatWidgetTimestamp() }
+        : widget,
+    ));
+  }
+
+  function deleteWidget(widgetId: string) {
+    saveWidgets(aiWidgets.filter((widget) => widget.id !== widgetId));
+  }
+
+  function reloadWidgets() {
+    const timestamp = formatWidgetTimestamp();
+    saveWidgets(aiWidgets.map((widget) => ({ ...widget, updatedAt: timestamp })));
+  }
 
   function updateCommentary(value: string) {
     setCommentary((current) => {
@@ -306,7 +437,13 @@ function App() {
 
     try {
       const liveAnswer = await askFabricDataAgent(trimmed, selectedRegion);
-      const answer = liveAnswer ?? answerReportQuestion(trimmed, selectedRegion);
+      const generatedWidget = isChartRequest(trimmed) ? buildAiWidget(trimmed, selectedRegion) : null;
+      if (generatedWidget) {
+        saveWidgets([generatedWidget, ...aiWidgets]);
+      }
+      const answer = generatedWidget
+        ? `I created a dynamic chart that you can refresh anytime: "${generatedWidget.title}". You can find it in your AI Module tab.`
+        : liveAnswer ?? answerReportQuestion(trimmed, selectedRegion);
       setConversation((current) => [
         ...current,
         {
@@ -314,6 +451,7 @@ function App() {
           role: "agent",
           content: answer,
           sources: getAgentSources(),
+          widgetId: generatedWidget?.id,
         },
       ]);
     } catch (error) {
@@ -344,6 +482,7 @@ function App() {
       <nav className="topbar export-hidden" aria-label="Report sections">
         <ComputacenterLogo compact />
         <div className="topbar-links">
+          <a href="#ai-module">AI Module</a>
           <a href="#scorecard">Scorecard</a>
           <a href="#emissions-map">Emissions map</a>
           <a href="#report-preview">Report</a>
@@ -422,6 +561,46 @@ function App() {
         <Kpi title="Renewable energy" value={`${selectedMetrics.renewableEnergy}%`} delta="FY2025 selected view" />
         <Kpi title="Sustainability score" value={`${selectedMetrics.sustainabilityScore}`} delta="Improving trajectory" />
         <Kpi title="Net-zero target" value={`${metrics.netZeroTarget}`} delta="On track" />
+      </section>
+
+      <section className="panel ai-module export-hidden" id="ai-module">
+        <div className="ai-module-hero">
+          <div className="ai-module-icon" aria-hidden="true">✦</div>
+          <div>
+            <p className="eyebrow">AI Module</p>
+            <h2>Agent-created charts</h2>
+            <p className="section-description">
+              Ask Rayfin Agent to create dynamic charts from the certified ESG semantic model. Generated visuals appear here for review and refresh.
+            </p>
+          </div>
+          <button className="button secondary" onClick={() => setIsAgentOpen(true)} type="button">Ask Rayfin Agent</button>
+        </div>
+        <div className="ai-module-tabs">
+          <span className="tab active">All ({aiWidgets.length})</span>
+          <span className="tab">Charts ({aiWidgets.length})</span>
+          <span className="tab">Simulators (0)</span>
+        </div>
+        <div className="ai-module-actions">
+          <p>Want to add more modules? Chat with the AI to create charts or report simulators.</p>
+          <button className="button secondary" onClick={reloadWidgets} type="button" disabled={aiWidgets.length === 0}>Reload All</button>
+        </div>
+        {aiWidgets.length > 0 ? (
+          <div className="widget-grid">
+            {aiWidgets.map((widget) => (
+              <AiWidgetCard
+                key={widget.id}
+                widget={widget}
+                onDelete={() => deleteWidget(widget.id)}
+                onRefresh={() => refreshWidget(widget.id)}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="empty-widget-state">
+            <strong>No AI-generated charts yet</strong>
+            <p>Try asking: "show me a chart of emissions by country" or "create a Scope 3 breakdown chart".</p>
+          </div>
+        )}
       </section>
 
       <section className="panel" id="report-preview">
@@ -576,6 +755,12 @@ function AgentPanel({
                   {item.sources.map((source) => <strong key={source}>{source}</strong>)}
                 </div>
               ) : null}
+              {item.widgetId ? (
+                <a className="widget-callout" href="#ai-module">
+                  <strong>Dynamic widget created</strong>
+                  <span>Open the AI Module tab to see your new visualisation.</span>
+                </a>
+              ) : null}
             </article>
           ))}
           {isThinking ? (
@@ -688,6 +873,38 @@ function Kpi({ title, value, delta }: { title: string; value: string; delta: str
       <span>{title}</span>
       <strong>{value}</strong>
       <small>{delta}</small>
+    </article>
+  );
+}
+
+function AiWidgetCard({
+  widget,
+  onDelete,
+  onRefresh,
+}: {
+  widget: AiWidget;
+  onDelete: () => void;
+  onRefresh: () => void;
+}) {
+  return (
+    <article className="generated-widget" id={widget.id}>
+      <header className="widget-header">
+        <div>
+          <div className="widget-title-row">
+            <span className="widget-spark" aria-hidden="true">✦</span>
+            <h3>{widget.title}</h3>
+            <span className="live-pill">{widget.mode === "dynamic" ? "Live" : "Snapshot"}</span>
+          </div>
+          <p>{widget.description}</p>
+        </div>
+        <div className="widget-actions" aria-label={`${widget.title} actions`}>
+          <span>Updated {widget.updatedAt}</span>
+          <button type="button" onClick={onRefresh} aria-label={`Refresh ${widget.title}`}>↻</button>
+          <a href={`#${widget.id}`} aria-label={`Open ${widget.title}`}>↗</a>
+          <button type="button" onClick={onDelete} aria-label={`Delete ${widget.title}`}>×</button>
+        </div>
+      </header>
+      <ChartCard title={widget.chartType === "donut" ? `${widget.title} donut` : widget.title} items={widget.items} />
     </article>
   );
 }
