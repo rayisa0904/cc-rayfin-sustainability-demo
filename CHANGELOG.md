@@ -2,6 +2,16 @@
 
 This document records source-controlled changes for the Computacenter Rayfin/Fabric sustainability demo app.
 
+## 2026-09-11 - Interactive filters and section ordering
+
+### What changed
+
+- Kept the hero section colour stable across light and dark themes.
+- Increased the main app canvas width for a broader dashboard layout.
+- Replaced the static period label with draggable FY2021-FY2025 range controls.
+- Made Performance Insights respond to selected country, scope, and period filters.
+- Moved Key Indicators above the Regional Emissions Map and added Executive Narrative below Rayfin document preview.
+
 ## 2026-09-11 - Reference-style UI and theme control
 
 ### What changed

@@ -101,6 +101,21 @@ const emissionsByScope = [
   { scope: "Scope 3", tonnes: 25713 },
 ];
 
+const emissionsByRegionScope: Record<Exclude<RegionFilter, "All">, Record<"FY2024" | "FY2025", Record<Exclude<ScopeFilter, "All">, number>>> = {
+  UK: {
+    FY2024: { "Scope 1": 6800, "Scope 2": 5300, "Scope 3": 15100 },
+    FY2025: { "Scope 1": 5576, "Scope 2": 4346, "Scope 3": 12382 },
+  },
+  Germany: {
+    FY2024: { "Scope 1": 4100, "Scope 2": 3200, "Scope 3": 9700 },
+    FY2025: { "Scope 1": 3403, "Scope 2": 2656, "Scope 3": 8051 },
+  },
+  France: {
+    FY2024: { "Scope 1": 2900, "Scope 2": 2300, "Scope 3": 6600 },
+    FY2025: { "Scope 1": 2320, "Scope 2": 1840, "Scope 3": 5280 },
+  },
+};
+
 const sustainabilityTrend = [
   { year: "FY2021", emissions: 52800, renewableEnergy: 41, score: 62, intensity: 64, energyGWh: 92.1, fleetEv: 6 },
   { year: "FY2022", emissions: 50520, renewableEnergy: 44, score: 66, intensity: 58, energyGWh: 90.2, fleetEv: 11 },
@@ -194,6 +209,73 @@ function getScopeValue(item: typeof scopeTrend[number], scope: ScopeFilter) {
   if (scope === "Scope 2") return item.scope2;
   if (scope === "Scope 3") return item.scope3;
   return item.scope1 + item.scope2 + item.scope3;
+}
+
+function getScopeKey(scope: Exclude<ScopeFilter, "All">) {
+  if (scope === "Scope 1") return "scope1";
+  if (scope === "Scope 2") return "scope2";
+  return "scope3";
+}
+
+function getRegionalScopeValue(year: string, region: RegionFilter, scope: ScopeFilter) {
+  const global = scopeTrend.find((item) => item.year === year);
+  if (!global) return 0;
+  if (region === "All") {
+    return getScopeValue(global, scope);
+  }
+
+  if ((year === "FY2024" || year === "FY2025") && scope !== "All") {
+    return emissionsByRegionScope[region][year][scope];
+  }
+
+  if (year === "FY2024" || year === "FY2025") {
+    return Object.values(emissionsByRegionScope[region][year]).reduce((sum, value) => sum + value, 0);
+  }
+
+  if (scope !== "All") {
+    const globalFy2024 = scopeTrend.find((item) => item.year === "FY2024")!;
+    const regionFy2024Scope = emissionsByRegionScope[region].FY2024[scope];
+    return Math.round(global[getScopeKey(scope)] * (regionFy2024Scope / globalFy2024[getScopeKey(scope)]));
+  }
+
+  const regionFy2024 = Object.values(emissionsByRegionScope[region].FY2024).reduce((sum, value) => sum + value, 0);
+  return Math.round(getScopeValue(global, "All") * (regionFy2024 / metrics.priorYearEmissions));
+}
+
+function getTrendPoints(region: RegionFilter, scope: ScopeFilter, fromYear: number, toYear: number) {
+  return scopeTrend
+    .filter((item) => {
+      const year = Number(item.year.replace("FY", ""));
+      return year >= fromYear && year <= toYear;
+    })
+    .map((item) => ({
+      year: item.year,
+      value: getRegionalScopeValue(item.year, region, scope),
+    }));
+}
+
+function getScopeMix(region: RegionFilter, year: number) {
+  const fiscalYear = `FY${year}`;
+  return (["Scope 1", "Scope 2", "Scope 3"] as Array<Exclude<ScopeFilter, "All">>).map((scope) => ({
+    label: scope,
+    value: getRegionalScopeValue(fiscalYear, region, scope),
+  }));
+}
+
+function getRegionalSustainabilityTrend(region: RegionFilter, fromYear: number, toYear: number) {
+  const regional = getFilteredRegion(region);
+  const renewableAdjustment = regional ? regional.renewableEnergy - metrics.renewableEnergyCurrent : 0;
+  const scoreAdjustment = regional ? regional.sustainabilityScore - metrics.sustainabilityScoreCurrent : 0;
+  return sustainabilityTrend
+    .filter((point) => {
+      const year = Number(point.year.replace("FY", ""));
+      return year >= fromYear && year <= toYear;
+    })
+    .map((point) => ({
+      ...point,
+      renewableEnergy: Math.max(0, Math.min(100, Number((point.renewableEnergy + renewableAdjustment).toFixed(1)))),
+      score: Math.max(0, Math.min(100, Number((point.score + scoreAdjustment).toFixed(1)))),
+    }));
 }
 
 function answerReportQuestion(question: string, selectedRegion: RegionFilter) {
@@ -623,6 +705,8 @@ function App() {
   const [activeSection, setActiveSection] = useState<CommentarySection>("Executive Summary");
   const [selectedRegion, setSelectedRegion] = useState<RegionFilter>("All");
   const [selectedScope, setSelectedScope] = useState<ScopeFilter>("All");
+  const [yearFrom, setYearFrom] = useState(2021);
+  const [yearTo, setYearTo] = useState(2025);
   const [theme, setTheme] = useState<ThemeMode>(() => {
     const stored = window.localStorage.getItem("rayfin-sustainability-theme");
     return stored === "dark" || stored === "light" ? stored : "light";
@@ -650,10 +734,9 @@ function App() {
   ]);
 
   const selectedMetrics = getCurrentMetrics(selectedRegion);
-  const filteredScopeTrend = scopeTrend.map((item) => ({
-    year: item.year,
-    value: getScopeValue(item, selectedScope),
-  }));
+  const filteredScopeTrend = getTrendPoints(selectedRegion, selectedScope, yearFrom, yearTo);
+  const filteredSustainabilityTrend = getRegionalSustainabilityTrend(selectedRegion, yearFrom, yearTo);
+  const scopeMix = getScopeMix(selectedRegion, yearTo);
   const regionRows = selectedRegion === "All"
     ? emissionsByRegion
     : emissionsByRegion.filter((row) => row.region === selectedRegion);
@@ -696,6 +779,14 @@ function App() {
       setPublicationState("Edited commentary written back for approval");
       return next;
     });
+  }
+
+  function updateYearFrom(value: number) {
+    setYearFrom(Math.min(value, yearTo));
+  }
+
+  function updateYearTo(value: number) {
+    setYearTo(Math.max(value, yearFrom));
   }
 
   async function askDataAgent(nextQuestion = question) {
@@ -850,11 +941,51 @@ function App() {
         </div>
         <div className="filter-group">
           <span>Period</span>
-          <strong>FY2021 → FY2025</strong>
+          <div className="period-slider" aria-label="Draggable reporting period">
+            <output>FY{yearFrom}</output>
+            <input
+              aria-label="Period start year"
+              max="2025"
+              min="2021"
+              onChange={(event) => updateYearFrom(Number(event.target.value))}
+              step="1"
+              type="range"
+              value={yearFrom}
+            />
+            <span>→</span>
+            <input
+              aria-label="Period end year"
+              max="2025"
+              min="2021"
+              onChange={(event) => updateYearTo(Number(event.target.value))}
+              step="1"
+              type="range"
+              value={yearTo}
+            />
+            <output>FY{yearTo}</output>
+          </div>
         </div>
         <div className="filter-group">
           <span>Basis</span>
           <strong>Market-based Scope 2</strong>
+        </div>
+      </section>
+
+      <section className="panel key-indicators-panel" id="scorecard">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Key indicators</p>
+            <h2>Latest reporting position</h2>
+            <p className="section-description">Selected country and scope context from the governed SustainabilityLakehouse dataset.</p>
+          </div>
+          <span className="pill">tCO2e unless stated</span>
+        </div>
+        <div className="grid kpi-grid" aria-label="Sustainability scorecard">
+          <Kpi title="Selected view" value={selectedMetrics.label} delta={`${metrics.customer}`} />
+          <Kpi title="Total emissions" value={`${formatNumber(selectedMetrics.totalEmissions)} tCO2e`} delta={`${selectedMetrics.reductionPct}% reduction`} />
+          <Kpi title="Renewable energy" value={`${selectedMetrics.renewableEnergy}%`} delta={`FY${yearTo} selected view`} />
+          <Kpi title="Sustainability score" value={`${selectedMetrics.sustainabilityScore}`} delta="Improving trajectory" />
+          <Kpi title="Net-zero target" value={`${metrics.netZeroTarget}`} delta="On track" />
         </div>
       </section>
 
@@ -896,14 +1027,6 @@ function App() {
         </div>
       </section>
 
-      <section className="grid kpi-grid" id="scorecard" aria-label="Sustainability scorecard">
-        <Kpi title="Selected view" value={selectedMetrics.label} delta={`${metrics.customer}`} />
-        <Kpi title="Total emissions" value={`${formatNumber(selectedMetrics.totalEmissions)} tCO2e`} delta={`${selectedMetrics.reductionPct}% reduction`} />
-        <Kpi title="Renewable energy" value={`${selectedMetrics.renewableEnergy}%`} delta="FY2025 selected view" />
-        <Kpi title="Sustainability score" value={`${selectedMetrics.sustainabilityScore}`} delta="Improving trajectory" />
-        <Kpi title="Net-zero target" value={`${metrics.netZeroTarget}`} delta="On track" />
-      </section>
-
       <section className="panel insights-panel" id="insights">
         <div className="section-heading">
           <div>
@@ -911,7 +1034,7 @@ function App() {
             <h2>Reference-style analytics from Fabric data</h2>
             <p className="section-description">Reusable dashboard visuals for trend, scope mix, Scope 3 concentration and target progress.</p>
           </div>
-          <span className="pill">FY2021–FY2025</span>
+          <span className="pill">FY{yearFrom}–FY{yearTo}</span>
         </div>
         <div className="analytics-grid">
           <article className="analytics-card wide">
@@ -931,7 +1054,7 @@ function App() {
                 <p>Share of reported footprint</p>
               </div>
             </div>
-            <DonutChart items={emissionsByScope.map((scope) => ({ label: scope.scope, value: scope.tonnes }))} />
+            <DonutChart items={scopeMix} />
           </article>
           <article className="analytics-card">
             <div className="analytics-card-header">
@@ -940,7 +1063,7 @@ function App() {
                 <p>Trajectory toward roadmap</p>
               </div>
             </div>
-            <DualMetricTrend />
+            <DualMetricTrend points={filteredSustainabilityTrend} />
           </article>
           <article className="analytics-card wide">
             <div className="analytics-card-header">
@@ -979,7 +1102,7 @@ function App() {
                 <p>FY2025 operating comparison</p>
               </div>
             </div>
-            <CountryTable />
+            <CountryTable selectedRegion={selectedRegion} />
           </article>
         </div>
       </section>
@@ -1061,6 +1184,38 @@ function App() {
           <article className="recommendations-block">
             <h4>Recommendations</h4>
             <p>{commentary.Recommendations}</p>
+          </article>
+        </div>
+      </section>
+
+      <section className="panel executive-narrative-panel" id="executive-narrative">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Executive narrative</p>
+            <h2>Generated from the filtered semantic model</h2>
+            <p className="section-description">Narrative commentary updates with the selected reporting context and is ready for Rayfin write-back review.</p>
+          </div>
+          <span className="pill">Auto-narrative</span>
+        </div>
+        <div className="executive-narrative-grid">
+          <article className="narrative-card">
+            <h3>{selectedMetrics.label} sustainability summary</h3>
+            <p>
+              {metrics.customer} reduced {selectedMetrics.label.toLowerCase()} emissions by {selectedMetrics.reductionPct}% while improving
+              renewable energy adoption to {selectedMetrics.renewableEnergy}% and sustainability score to {selectedMetrics.sustainabilityScore}.
+            </p>
+            <p>
+              The strongest executive message is broad-based Scope 1, 2 and 3 reduction, with Scope 3 still remaining the largest opportunity
+              for supplier engagement and procurement-led improvement.
+            </p>
+          </article>
+          <article className="narrative-card decision-card">
+            <h3>What the board needs to decide</h3>
+            <ol>
+              <li>Confirm supplier engagement as the main Scope 3 reduction lever.</li>
+              <li>Approve further renewable procurement expansion in Germany and France.</li>
+              <li>Position PDF publication as current-state and external portal access as roadmap.</li>
+            </ol>
           </article>
         </div>
       </section>
@@ -1373,13 +1528,13 @@ function DonutChart({ items }: { items: Array<{ label: string; value: number }> 
   );
 }
 
-function DualMetricTrend() {
+function DualMetricTrend({ points }: { points: typeof sustainabilityTrend }) {
   const maxRenewable = 100;
   const maxScore = 100;
 
   return (
     <div className="dual-trend">
-      {sustainabilityTrend.map((point) => (
+      {points.map((point) => (
         <div className="dual-row" key={point.year}>
           <span>{point.year}</span>
           <div className="dual-track">
@@ -1415,7 +1570,11 @@ function HorizontalBars({ items }: { items: Array<{ category: string; tonnes: nu
   );
 }
 
-function CountryTable() {
+function CountryTable({ selectedRegion }: { selectedRegion: RegionFilter }) {
+  const rows = selectedRegion === "All"
+    ? emissionsByRegion
+    : emissionsByRegion.filter((row) => row.region === selectedRegion);
+
   return (
     <table className="country-table">
       <thead>
@@ -1427,7 +1586,7 @@ function CountryTable() {
         </tr>
       </thead>
       <tbody>
-        {emissionsByRegion.map((row) => (
+        {rows.map((row) => (
           <tr key={row.region}>
             <td><span className="country-flag">{row.region}</span></td>
             <td>{formatNumber(row.fy2025)} tCO2e</td>
