@@ -1064,8 +1064,8 @@ function App() {
           <article className="analytics-card">
             <div className="analytics-card-header">
               <div>
-                <h3>2025 scope mix</h3>
-                <p>Share of reported footprint</p>
+                <h3>Total Scope Mix</h3>
+                <p>{selectedRegion === "All" ? "All countries" : selectedRegion} · {yearTo} · Scope 1, 2 and 3</p>
               </div>
             </div>
             <DonutChart items={scopeMix} />
@@ -1533,7 +1533,7 @@ function DonutChart({ items }: { items: Array<{ label: string; value: number }> 
         {items.map((item, index) => (
           <div key={item.label}>
             <span><i className={`legend-dot segment-${index + 1}`} />{item.label}</span>
-            <strong>{Math.round((item.value / total) * 100)}%</strong>
+            <strong>{formatNumber(item.value)} tCO2e · {Math.round((item.value / total) * 100)}%</strong>
           </div>
         ))}
       </div>
