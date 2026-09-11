@@ -880,13 +880,21 @@ function App() {
             <span aria-hidden="true">{theme === "light" ? "☀" : "☾"}</span>
             Theme: {theme === "light" ? "Light" : "Dark"}
           </button>
-          <a href="#ai-module">AI Module</a>
-          <a href="#scorecard">Scorecard</a>
-          <a href="#insights">Insights</a>
-          <a href="#emissions-map">Emissions map</a>
-          <a href="#report-preview">Report</a>
-          <button onClick={() => setIsAgentOpen(true)} type="button">Data agent</button>
-          <a href="#writeback">Commentary</a>
+          <a href="#report-preview">
+            <svg className="topbar-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 3h9l3 3v15H6z" />
+              <path d="M15 3v4h4" />
+              <path d="M9 11h6M9 15h6M9 19h4" />
+            </svg>
+            Report
+          </a>
+          <button onClick={() => setIsAgentOpen(true)} type="button">
+            <svg className="topbar-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3l1.8 4.8L18.5 10l-4.7 2.2L12 17l-1.8-4.8L5.5 10l4.7-2.2z" />
+              <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />
+            </svg>
+            Ask Rayfin
+          </button>
         </div>
       </nav>
 

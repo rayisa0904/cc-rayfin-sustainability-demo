@@ -148,6 +148,9 @@ a {
 
 .topbar-links a,
 .topbar-links button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   border-radius: 5px;
   border: 0;
   padding: 9px 12px;
@@ -159,6 +162,16 @@ a {
   text-decoration: none;
   cursor: pointer;
   transition: transform 180ms ease, background 180ms ease, color 180ms ease;
+}
+
+.topbar-icon {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
 }
 
 .topbar-links a:hover,
