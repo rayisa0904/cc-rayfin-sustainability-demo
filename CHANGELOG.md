@@ -2,6 +2,21 @@
 
 This document records source-controlled changes for the Computacenter Rayfin/Fabric sustainability demo app.
 
+## 2026-09-11 - Fabric Data Agent MCP proxy
+
+### What changed
+
+- Added `data-agent-proxy`, a small Node.js backend that follows the Azure-Samples `agentic-app-with-fabric` pattern: Fabric app chat calls a backend, and the backend invokes the Fabric Data Agent MCP server.
+- Connected the Rayfin Agent chat to `https://cc-fabric-agent-proxy-65cec569.azurewebsites.net/api/data-agent/ask`.
+- Deployed the proxy to Azure App Service with managed identity and granted it Viewer access to the Fabric workspace.
+- Aligned the Data Agent published definition with its draft configuration so the MCP endpoint returns real `SustainabilityReportDataAgent` answers.
+- Kept the Fabric/Rayfin app as the user-facing experience; the proxy is only secure MCP invocation plumbing.
+
+### Validation
+
+- Confirmed the proxy health endpoint returns the configured Fabric MCP URL.
+- Confirmed the proxy calls `DataAgent_SustainabilityReportDataAgent` and returns grounded sustainability answers.
+
 ## 2026-09-11 - AI Module generated charts
 
 ### What changed

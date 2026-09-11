@@ -68,6 +68,10 @@ const fabricDataAgent = {
   tenantId: "d81a2d8c-e3b8-45b2-b235-19e6c7d90d09",
 };
 
+const dataAgentProxyUrl =
+  import.meta.env.VITE_DATA_AGENT_PROXY_URL ??
+  "https://cc-fabric-agent-proxy-65cec569.azurewebsites.net/api/data-agent/ask";
+
 const emissionsByScope = [
   { scope: "Scope 1", tonnes: 11299 },
   { scope: "Scope 2", tonnes: 8842 },
@@ -270,37 +274,28 @@ function buildAiWidget(question: string, selectedRegion: RegionFilter): AiWidget
 }
 
 async function askFabricDataAgent(question: string, selectedRegion: RegionFilter) {
-  const endpoint = import.meta.env.VITE_FABRIC_DATA_AGENT_ENDPOINT as string | undefined;
-  if (!endpoint) {
-    return null;
-  }
-
-  const response = await fetch(endpoint, {
+  const response = await fetch(dataAgentProxyUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    credentials: "include",
     body: JSON.stringify({
       question,
-      context: {
-        dataAgentName: fabricDataAgent.name,
-        workspaceId: fabricDataAgent.workspaceId,
-        itemId: fabricDataAgent.itemId,
-        selectedRegion,
-      },
+      selectedRegion,
+      dataAgent: fabricDataAgent.name,
     }),
   });
 
   if (!response.ok) {
-    throw new Error(`Data Agent request failed with status ${response.status}.`);
+    const message = await response.text();
+    throw new Error(message || `Data Agent request failed with status ${response.status}.`);
   }
 
-  const data = await response.json();
-  const answer = data.answer ?? data.message ?? data.content ?? data.text;
-  if (typeof answer !== "string" || answer.trim().length === 0) {
-    throw new Error("Data Agent response did not include an answer.");
+  const result = await response.json();
+
+  if (!result.answer || result.answer.trim().length === 0) {
+    throw new Error(`${fabricDataAgent.name} returned an empty answer.`);
   }
 
-  return answer;
+  return result.answer;
 }
 
 async function downloadPdfFromRenderedApp() {
