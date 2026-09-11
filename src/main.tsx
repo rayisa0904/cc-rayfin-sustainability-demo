@@ -1504,14 +1504,15 @@ function TrendLineChart({ points }: { points: Array<{ year: string; value: numbe
 
 function DonutChart({ items }: { items: Array<{ label: string; value: number }> }) {
   const total = items.reduce((sum, item) => sum + item.value, 0);
-  let offset = 25;
+  const circumference = 465;
+  let offset = 0;
 
   return (
     <div className="donut-layout">
       <svg className="donut-chart chart-motion" viewBox="0 0 220 220" role="img" aria-label="Scope mix donut chart">
         <circle className="donut-bg" cx="110" cy="110" r="74" />
         {items.map((item, index) => {
-          const dash = (item.value / total) * 465;
+          const dash = (item.value / total) * circumference;
           const segment = (
             <circle
               className={`donut-segment segment-${index + 1}`}
@@ -1519,11 +1520,11 @@ function DonutChart({ items }: { items: Array<{ label: string; value: number }> 
               cx="110"
               cy="110"
               r="74"
-              strokeDasharray={`${dash} ${465 - dash}`}
-              strokeDashoffset={offset}
+              strokeDasharray={`${dash} ${circumference - dash}`}
+              strokeDashoffset={-offset}
             />
           );
-          offset -= dash;
+          offset += dash;
           return segment;
         })}
         <text className="donut-total" x="110" y="104" textAnchor="middle">{formatNumber(total)}</text>

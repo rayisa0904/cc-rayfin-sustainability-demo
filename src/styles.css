@@ -724,7 +724,12 @@ label {
 .donut-segment {
   transform: rotate(-90deg);
   transform-origin: center;
-  animation: draw-line 900ms ease both;
+  transition: stroke-width 180ms ease, filter 180ms ease;
+}
+
+.donut-segment:hover {
+  filter: brightness(1.12);
+  stroke-width: 23;
 }
 
 .segment-1 {
