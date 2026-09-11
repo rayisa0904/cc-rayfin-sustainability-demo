@@ -9,6 +9,8 @@ import "./styles.css";
 
 type CommentarySection = "Executive Summary" | "Recommendations";
 type RegionFilter = "All" | "UK" | "Germany" | "France";
+type ScopeFilter = "All" | "Scope 1" | "Scope 2" | "Scope 3";
+type ThemeMode = "light" | "dark";
 
 type AgentMessage = {
   id: string;
@@ -99,6 +101,36 @@ const emissionsByScope = [
   { scope: "Scope 3", tonnes: 25713 },
 ];
 
+const sustainabilityTrend = [
+  { year: "FY2021", emissions: 52800, renewableEnergy: 41, score: 62, intensity: 64, energyGWh: 92.1, fleetEv: 6 },
+  { year: "FY2022", emissions: 50520, renewableEnergy: 44, score: 66, intensity: 58, energyGWh: 90.2, fleetEv: 11 },
+  { year: "FY2023", emissions: 48200, renewableEnergy: 49, score: 70, intensity: 53, energyGWh: 88.9, fleetEv: 17 },
+  { year: "FY2024", emissions: 56000, renewableEnergy: 46.3, score: 70.3, intensity: 51, energyGWh: 94, fleetEv: 22 },
+  { year: "FY2025", emissions: 45854, renewableEnergy: 69.3, score: 83, intensity: 44.8, energyGWh: 88.36, fleetEv: 29 },
+];
+
+const scopeTrend = [
+  { year: "FY2021", scope1: 18200, scope2: 14200, scope3: 20400 },
+  { year: "FY2022", scope1: 17100, scope2: 13150, scope3: 20270 },
+  { year: "FY2023", scope1: 15800, scope2: 12100, scope3: 20300 },
+  { year: "FY2024", scope1: 13800, scope2: 10800, scope3: 31400 },
+  { year: "FY2025", scope1: 11299, scope2: 8842, scope3: 25713 },
+];
+
+const scope3Categories = [
+  { category: "Purchased goods and services", tonnes: 11240 },
+  { category: "Use of sold hardware", tonnes: 7240 },
+  { category: "Upstream transport", tonnes: 3140 },
+  { category: "Business travel", tonnes: 2088 },
+  { category: "Waste and end-of-life", tonnes: 2005 },
+];
+
+const focusAreas = [
+  { icon: "⚡", title: "Renewable procurement", status: "Ahead", progress: 71, detail: "Expand market-based certificates in Germany and France." },
+  { icon: "🚚", title: "Fleet electrification", status: "Scaling", progress: 58, detail: "Move remaining service fleet to EV transition plan." },
+  { icon: "🏭", title: "Supplier engagement", status: "At risk", progress: 44, detail: "Prioritise Scope 3 supplier scorecards and procurement levers." },
+];
+
 const emissionsByScopeComparison = [
   { scope: "Scope 1", fy2024: 13800, fy2025: 11299, change: -2501, changePct: -18.1 },
   { scope: "Scope 2", fy2024: 10800, fy2025: 8842, change: -1958, changePct: -18.1 },
@@ -155,6 +187,13 @@ function getCurrentMetrics(region: RegionFilter) {
     renewableEnergy: selected.renewableEnergy,
     sustainabilityScore: selected.sustainabilityScore,
   };
+}
+
+function getScopeValue(item: typeof scopeTrend[number], scope: ScopeFilter) {
+  if (scope === "Scope 1") return item.scope1;
+  if (scope === "Scope 2") return item.scope2;
+  if (scope === "Scope 3") return item.scope3;
+  return item.scope1 + item.scope2 + item.scope3;
 }
 
 function answerReportQuestion(question: string, selectedRegion: RegionFilter) {
@@ -583,6 +622,11 @@ async function downloadPdfFromRenderedApp() {
 function App() {
   const [activeSection, setActiveSection] = useState<CommentarySection>("Executive Summary");
   const [selectedRegion, setSelectedRegion] = useState<RegionFilter>("All");
+  const [selectedScope, setSelectedScope] = useState<ScopeFilter>("All");
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    const stored = window.localStorage.getItem("rayfin-sustainability-theme");
+    return stored === "dark" || stored === "light" ? stored : "light";
+  });
   const [isAgentOpen, setIsAgentOpen] = useState(false);
   const [commentary, setCommentary] = useState<Record<CommentarySection, string>>(() => {
     const stored = window.localStorage.getItem("rayfin-sustainability-commentary");
@@ -606,6 +650,10 @@ function App() {
   ]);
 
   const selectedMetrics = getCurrentMetrics(selectedRegion);
+  const filteredScopeTrend = scopeTrend.map((item) => ({
+    year: item.year,
+    value: getScopeValue(item, selectedScope),
+  }));
   const regionRows = selectedRegion === "All"
     ? emissionsByRegion
     : emissionsByRegion.filter((row) => row.region === selectedRegion);
@@ -613,6 +661,11 @@ function App() {
     () => emissionsByScope.reduce((sum, item) => sum + item.tonnes, 0),
     [],
   );
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    window.localStorage.setItem("rayfin-sustainability-theme", theme);
+  }, [theme]);
 
   function saveWidgets(nextWidgets: AiWidget[]) {
     setAiWidgets(nextWidgets);
@@ -711,13 +764,26 @@ function App() {
   return (
     <>
       <nav className="topbar export-hidden" aria-label="Report sections">
-        <a className="topbar-brand" href="#" aria-label="Rayfin ESG Insights Microsoft Fabric home">
-          <strong>Rayfin</strong>
-          <span>ESG Insights · Microsoft Fabric</span>
+        <a className="topbar-brand" href="#" aria-label="Computacenter Rayfin ESG Insights Microsoft Fabric home">
+          <ComputacenterLogo compact />
+          <span className="brand-copy">
+            <strong>Rayfin</strong>
+            <span>ESG Insights · Microsoft Fabric</span>
+          </span>
         </a>
         <div className="topbar-links">
+          <button
+            className="theme-toggle"
+            onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+            title="Toggle light and dark mode"
+            type="button"
+          >
+            <span aria-hidden="true">{theme === "light" ? "☀" : "☾"}</span>
+            Theme: {theme === "light" ? "Light" : "Dark"}
+          </button>
           <a href="#ai-module">AI Module</a>
           <a href="#scorecard">Scorecard</a>
+          <a href="#insights">Insights</a>
           <a href="#emissions-map">Emissions map</a>
           <a href="#report-preview">Report</a>
           <button onClick={() => setIsAgentOpen(true)} type="button">Data agent</button>
@@ -749,6 +815,47 @@ function App() {
           <span>Publication state</span>
           <strong>{publicationState}</strong>
         </aside>
+      </section>
+
+      <section className="filter-strip export-hidden" aria-label="Report filters">
+        <div className="filter-group">
+          <span>Country</span>
+          <div className="chip-row">
+            {(["All", "UK", "Germany", "France"] as RegionFilter[]).map((region) => (
+              <button
+                className={selectedRegion === region ? "filter-chip active" : "filter-chip"}
+                key={region}
+                onClick={() => setSelectedRegion(region)}
+                type="button"
+              >
+                {region === "All" ? "All countries" : region}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="filter-group">
+          <span>Scope</span>
+          <div className="chip-row">
+            {(["All", "Scope 1", "Scope 2", "Scope 3"] as ScopeFilter[]).map((scope) => (
+              <button
+                className={selectedScope === scope ? "filter-chip active" : "filter-chip"}
+                key={scope}
+                onClick={() => setSelectedScope(scope)}
+                type="button"
+              >
+                {scope === "All" ? "Scopes 1:2:3" : scope}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="filter-group">
+          <span>Period</span>
+          <strong>FY2021 → FY2025</strong>
+        </div>
+        <div className="filter-group">
+          <span>Basis</span>
+          <strong>Market-based Scope 2</strong>
+        </div>
       </section>
 
       <section className="panel export-hidden" id="emissions-map">
@@ -795,6 +902,86 @@ function App() {
         <Kpi title="Renewable energy" value={`${selectedMetrics.renewableEnergy}%`} delta="FY2025 selected view" />
         <Kpi title="Sustainability score" value={`${selectedMetrics.sustainabilityScore}`} delta="Improving trajectory" />
         <Kpi title="Net-zero target" value={`${metrics.netZeroTarget}`} delta="On track" />
+      </section>
+
+      <section className="panel insights-panel" id="insights">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Performance insights</p>
+            <h2>Reference-style analytics from Fabric data</h2>
+            <p className="section-description">Reusable dashboard visuals for trend, scope mix, Scope 3 concentration and target progress.</p>
+          </div>
+          <span className="pill">FY2021–FY2025</span>
+        </div>
+        <div className="analytics-grid">
+          <article className="analytics-card wide">
+            <div className="analytics-card-header">
+              <div>
+                <h3>{selectedScope === "All" ? "Total emissions trend" : `${selectedScope} emissions trend`}</h3>
+                <p>Animated line view by selected scope</p>
+              </div>
+              <span className="pill">{selectedRegion === "All" ? "All countries" : selectedRegion}</span>
+            </div>
+            <TrendLineChart points={filteredScopeTrend} />
+          </article>
+          <article className="analytics-card">
+            <div className="analytics-card-header">
+              <div>
+                <h3>FY2025 scope mix</h3>
+                <p>Share of reported footprint</p>
+              </div>
+            </div>
+            <DonutChart items={emissionsByScope.map((scope) => ({ label: scope.scope, value: scope.tonnes }))} />
+          </article>
+          <article className="analytics-card">
+            <div className="analytics-card-header">
+              <div>
+                <h3>Renewable energy & score</h3>
+                <p>Trajectory toward roadmap</p>
+              </div>
+            </div>
+            <DualMetricTrend />
+          </article>
+          <article className="analytics-card wide">
+            <div className="analytics-card-header">
+              <div>
+                <h3>Scope 3 category concentration</h3>
+                <p>Priority areas for supplier engagement</p>
+              </div>
+            </div>
+            <HorizontalBars items={scope3Categories} />
+          </article>
+          <article className="analytics-card">
+            <div className="analytics-card-header">
+              <div>
+                <h3>Focus areas</h3>
+                <p>Actions generated from ESG trend signals</p>
+              </div>
+            </div>
+            <div className="focus-list">
+              {focusAreas.map((area) => (
+                <div className="focus-card" key={area.title}>
+                  <span className="focus-icon" aria-hidden="true">{area.icon}</span>
+                  <div>
+                    <strong>{area.title}</strong>
+                    <p>{area.detail}</p>
+                    <div className="progress-line"><i style={{ width: `${area.progress}%` }} /></div>
+                    <small>{area.status} · {area.progress}% maturity</small>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </article>
+          <article className="analytics-card">
+            <div className="analytics-card-header">
+              <div>
+                <h3>Country scorecard</h3>
+                <p>FY2025 operating comparison</p>
+              </div>
+            </div>
+            <CountryTable />
+          </article>
+        </div>
       </section>
 
       <section className="panel ai-module export-hidden" id="ai-module">
@@ -1108,6 +1295,148 @@ function Kpi({ title, value, delta }: { title: string; value: string; delta: str
       <strong>{value}</strong>
       <small>{delta}</small>
     </article>
+  );
+}
+
+function TrendLineChart({ points }: { points: Array<{ year: string; value: number }> }) {
+  const width = 560;
+  const height = 220;
+  const padding = 34;
+  const values = points.map((point) => point.value);
+  const min = Math.min(...values) * 0.94;
+  const max = Math.max(...values) * 1.04;
+  const x = (index: number) => padding + (index * (width - padding * 2)) / (points.length - 1);
+  const y = (value: number) => height - padding - ((value - min) / (max - min)) * (height - padding * 2);
+  const d = points.map((point, index) => `${index === 0 ? "M" : "L"} ${x(index)} ${y(point.value)}`).join(" ");
+
+  return (
+    <svg className="trend-chart chart-motion" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Emissions trend chart">
+      {[0, 1, 2, 3].map((line) => (
+        <line
+          className="chart-grid-line"
+          key={line}
+          x1={padding}
+          x2={width - padding}
+          y1={padding + line * 42}
+          y2={padding + line * 42}
+        />
+      ))}
+      <path className="trend-area" d={`${d} L ${width - padding} ${height - padding} L ${padding} ${height - padding} Z`} />
+      <path className="trend-line draw-line" d={d} />
+      {points.map((point, index) => (
+        <g key={point.year}>
+          <circle className="trend-point" cx={x(index)} cy={y(point.value)} r="5" />
+          <text className="chart-label" x={x(index)} y={height - 10} textAnchor="middle">{point.year.replace("FY", "")}</text>
+          <text className="chart-value" x={x(index)} y={y(point.value) - 10} textAnchor="middle">{formatNumber(Math.round(point.value))}</text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+function DonutChart({ items }: { items: Array<{ label: string; value: number }> }) {
+  const total = items.reduce((sum, item) => sum + item.value, 0);
+  let offset = 25;
+
+  return (
+    <div className="donut-layout">
+      <svg className="donut-chart chart-motion" viewBox="0 0 220 220" role="img" aria-label="Scope mix donut chart">
+        <circle className="donut-bg" cx="110" cy="110" r="74" />
+        {items.map((item, index) => {
+          const dash = (item.value / total) * 465;
+          const segment = (
+            <circle
+              className={`donut-segment segment-${index + 1}`}
+              key={item.label}
+              cx="110"
+              cy="110"
+              r="74"
+              strokeDasharray={`${dash} ${465 - dash}`}
+              strokeDashoffset={offset}
+            />
+          );
+          offset -= dash;
+          return segment;
+        })}
+        <text className="donut-total" x="110" y="104" textAnchor="middle">{formatNumber(total)}</text>
+        <text className="donut-caption" x="110" y="124" textAnchor="middle">tCO2e</text>
+      </svg>
+      <div className="donut-legend">
+        {items.map((item, index) => (
+          <div key={item.label}>
+            <span><i className={`legend-dot segment-${index + 1}`} />{item.label}</span>
+            <strong>{Math.round((item.value / total) * 100)}%</strong>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function DualMetricTrend() {
+  const maxRenewable = 100;
+  const maxScore = 100;
+
+  return (
+    <div className="dual-trend">
+      {sustainabilityTrend.map((point) => (
+        <div className="dual-row" key={point.year}>
+          <span>{point.year}</span>
+          <div className="dual-track">
+            <i className="renewable-bar" style={{ width: `${(point.renewableEnergy / maxRenewable) * 100}%` }} />
+            <i className="score-bar" style={{ width: `${(point.score / maxScore) * 100}%` }} />
+          </div>
+          <strong>{point.renewableEnergy}% / {point.score}</strong>
+        </div>
+      ))}
+      <div className="legend compact">
+        <span><i className="legend-dot renewable" />Renewable %</span>
+        <span><i className="legend-dot score" />Sustainability score</span>
+      </div>
+    </div>
+  );
+}
+
+function HorizontalBars({ items }: { items: Array<{ category: string; tonnes: number }> }) {
+  const max = Math.max(...items.map((item) => item.tonnes));
+
+  return (
+    <div className="horizontal-bars">
+      {items.map((item) => (
+        <div className="horizontal-bar" key={item.category}>
+          <span>{item.category}</span>
+          <div className="bar-track">
+            <i style={{ width: `${(item.tonnes / max) * 100}%` }} />
+          </div>
+          <strong>{formatNumber(item.tonnes)}</strong>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function CountryTable() {
+  return (
+    <table className="country-table">
+      <thead>
+        <tr>
+          <th>Country</th>
+          <th>FY2025</th>
+          <th>Reduction</th>
+          <th>Score</th>
+        </tr>
+      </thead>
+      <tbody>
+        {emissionsByRegion.map((row) => (
+          <tr key={row.region}>
+            <td><span className="country-flag">{row.region}</span></td>
+            <td>{formatNumber(row.fy2025)} tCO2e</td>
+            <td>{row.reduction}%</td>
+            <td>{row.sustainabilityScore}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

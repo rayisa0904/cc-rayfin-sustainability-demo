@@ -1,0 +1,6 @@
+FiscalYear,CustomerID,TotalEmissionsTonnesCO2e,RenewableEnergyPct,SustainabilityScore,CarbonIntensityTonnesPerMillionRevenue,EnergyConsumptionGWh,FleetElectrificationPct
+FY2021,CUST-001,52800,41.0,62.0,64.0,92.1,6
+FY2022,CUST-001,50520,44.0,66.0,58.0,90.2,11
+FY2023,CUST-001,48200,49.0,70.0,53.0,88.9,17
+FY2024,CUST-001,56000,46.3,70.3,51.0,94.0,22
+FY2025,CUST-001,45854,69.3,83.0,44.8,88.36,29

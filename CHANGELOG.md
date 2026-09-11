@@ -2,6 +2,16 @@
 
 This document records source-controlled changes for the Computacenter Rayfin/Fabric sustainability demo app.
 
+## 2026-09-11 - Reference-style UI and theme control
+
+### What changed
+
+- Added a topbar `Theme` control for light/dark mode switching.
+- Restored the Computacenter logo in the topbar alongside the Rayfin ESG Insights · Microsoft Fabric text lockup.
+- Added a reference-style sticky filter strip for country, scope, period, and basis.
+- Added richer animated analytics cards: emissions trend, FY2025 scope mix donut, renewable/score trend, Scope 3 category bars, focus areas, and country scorecard table.
+- Added extended FY2021–FY2025 and Scope 3 category demo CSV/SQL assets for Lakehouse materialisation.
+
 ## 2026-09-11 - Route structured Data Agent output to AI Module
 
 ### What changed

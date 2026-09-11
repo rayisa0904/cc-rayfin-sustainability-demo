@@ -1,0 +1,6 @@
+FiscalYear,CustomerID,Category,EmissionsTonnesCO2e
+FY2025,CUST-001,Purchased goods and services,11240
+FY2025,CUST-001,Use of sold hardware,7240
+FY2025,CUST-001,Upstream transport,3140
+FY2025,CUST-001,Business travel,2088
+FY2025,CUST-001,Waste and end-of-life,2005
