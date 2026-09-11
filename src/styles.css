@@ -213,10 +213,11 @@ a {
 
 .period-slider {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
-  min-width: 300px;
-  padding: 4px 10px;
+  min-width: 238px;
+  min-height: 32px;
+  padding: 3px 8px;
   border: 1px solid var(--cp-border);
   border-radius: 5px;
   background: var(--cp-surface);
@@ -230,7 +231,7 @@ a {
 }
 
 .period-slider input[type="range"] {
-  width: 96px;
+  width: 68px;
   accent-color: var(--cp-accent);
   cursor: grab;
   transition: transform 180ms ease;
@@ -342,6 +343,10 @@ a {
 
 .hero h1 {
   color: var(--cp-accent-fg);
+}
+
+.hero > div .cc-logo img {
+  filter: brightness(0) invert(1);
 }
 
 .hero .cover-card {
