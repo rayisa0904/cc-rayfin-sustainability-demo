@@ -2,6 +2,14 @@
 
 This document records source-controlled changes for the Computacenter Rayfin/Fabric sustainability demo app.
 
+## 2026-09-21 - Multi-country visual filtering
+
+### What changed
+
+- Changed Country filtering from single-select to multi-select so users can view one, two, or all countries together.
+- Aggregated KPI cards, trend charts, scope mix, map markers, regional summary, and country scorecard based on the selected countries.
+- Passed the selected country context through to Rayfin Agent prompts and AI Module chart generation.
+
 ## 2026-09-21 - Multi-scope key indicator filtering
 
 ### What changed

@@ -9,6 +9,7 @@ import "./styles.css";
 
 type CommentarySection = "Executive Summary" | "Recommendations";
 type RegionFilter = "All" | "UK" | "Germany" | "France";
+type CountryFilter = Exclude<RegionFilter, "All">;
 type ScopeFilter = "All" | "Scope 1" | "Scope 2" | "Scope 3";
 type EmissionsScope = Exclude<ScopeFilter, "All">;
 type ThemeMode = "light" | "dark";
@@ -63,7 +64,7 @@ const metrics = {
 };
 
 const emissionsByRegion: Array<{
-  region: RegionFilter;
+  region: CountryFilter;
   fy2024: number;
   fy2025: number;
   reduction: number;
@@ -75,6 +76,8 @@ const emissionsByRegion: Array<{
   { region: "Germany", fy2024: 17000, fy2025: 14110, reduction: 17, renewableEnergy: 71, sustainabilityScore: 82, coordinates: [10.4, 51.1] },
   { region: "France", fy2024: 11800, fy2025: 9440, reduction: 20, renewableEnergy: 66, sustainabilityScore: 83, coordinates: [2.2, 46.6] },
 ];
+
+const countries: CountryFilter[] = ["UK", "Germany", "France"];
 
 const azureMapsConfig = {
   clientId: "6ccb40fe-7a5f-4aa2-8fe3-e584f5992ca3",
@@ -116,7 +119,7 @@ const emissionsByScope = [
 
 const emissionsScopes: EmissionsScope[] = ["Scope 1", "Scope 2", "Scope 3"];
 
-const emissionsByRegionScope: Record<Exclude<RegionFilter, "All">, Record<"FY2024" | "FY2025", Record<EmissionsScope, number>>> = {
+const emissionsByRegionScope: Record<CountryFilter, Record<"FY2024" | "FY2025", Record<EmissionsScope, number>>> = {
   UK: {
     FY2024: { "Scope 1": 6800, "Scope 2": 5300, "Scope 3": 15100 },
     FY2025: { "Scope 1": 5576, "Scope 2": 4346, "Scope 3": 12382 },
@@ -194,13 +197,17 @@ function getSliderProgress(year: number) {
   return `${((year - 2021) / 4) * 100}%`;
 }
 
-function getFilteredRegion(region: RegionFilter) {
-  return region === "All" ? null : emissionsByRegion.find((item) => item.region === region);
+function getSelectedRegionRows(regions: CountryFilter[]) {
+  return emissionsByRegion.filter((item) => regions.includes(item.region));
 }
 
-function getCurrentMetrics(region: RegionFilter) {
-  const selected = getFilteredRegion(region);
-  if (!selected) {
+function formatSelectedRegions(regions: CountryFilter[]) {
+  return regions.length === countries.length ? "All countries" : regions.join(" + ");
+}
+
+function getCurrentMetrics(regions: CountryFilter[]) {
+  const rows = getSelectedRegionRows(regions);
+  if (rows.length === countries.length) {
     return {
       label: "All regions",
       totalEmissions: metrics.currentYearEmissions,
@@ -211,13 +218,18 @@ function getCurrentMetrics(region: RegionFilter) {
     };
   }
 
+  const totalEmissions = rows.reduce((sum, row) => sum + row.fy2025, 0);
+  const priorEmissions = rows.reduce((sum, row) => sum + row.fy2024, 0);
+  const weighted = (key: "renewableEnergy" | "sustainabilityScore") =>
+    rows.reduce((sum, row) => sum + row[key] * row.fy2025, 0) / Math.max(totalEmissions, 1);
+
   return {
-    label: selected.region,
-    totalEmissions: selected.fy2025,
-    priorEmissions: selected.fy2024,
-    reductionPct: selected.reduction,
-    renewableEnergy: selected.renewableEnergy,
-    sustainabilityScore: selected.sustainabilityScore,
+    label: formatSelectedRegions(regions),
+    totalEmissions,
+    priorEmissions,
+    reductionPct: Number((((priorEmissions - totalEmissions) / Math.max(priorEmissions, 1)) * 100).toFixed(1)),
+    renewableEnergy: Number(weighted("renewableEnergy").toFixed(1)),
+    sustainabilityScore: Number(weighted("sustainabilityScore").toFixed(1)),
   };
 }
 
@@ -234,12 +246,9 @@ function getScopeKey(scope: EmissionsScope) {
   return "scope3";
 }
 
-function getRegionalScopeValue(year: string, region: RegionFilter, scope: ScopeFilter) {
+function getRegionalScopeValueForCountry(year: string, region: CountryFilter, scope: ScopeFilter) {
   const global = scopeTrend.find((item) => item.year === year);
   if (!global) return 0;
-  if (region === "All") {
-    return getScopeValue(global, scope);
-  }
 
   if ((year === "FY2024" || year === "FY2025") && scope !== "All") {
     return emissionsByRegionScope[region][year][scope];
@@ -259,11 +268,20 @@ function getRegionalScopeValue(year: string, region: RegionFilter, scope: ScopeF
   return Math.round(getScopeValue(global, "All") * (regionFy2024 / metrics.priorYearEmissions));
 }
 
-function getRegionalScopesValue(year: string, region: RegionFilter, scopes: EmissionsScope[]) {
-  return scopes.reduce((sum, scope) => sum + getRegionalScopeValue(year, region, scope), 0);
+function getRegionalScopeValue(year: string, regions: CountryFilter[], scope: ScopeFilter) {
+  if (regions.length === countries.length) {
+    const global = scopeTrend.find((item) => item.year === year);
+    return global ? getScopeValue(global, scope) : 0;
+  }
+
+  return regions.reduce((sum, region) => sum + getRegionalScopeValueForCountry(year, region, scope), 0);
 }
 
-function getTrendPoints(region: RegionFilter, scopes: EmissionsScope[], fromYear: number, toYear: number) {
+function getRegionalScopesValue(year: string, regions: CountryFilter[], scopes: EmissionsScope[]) {
+  return scopes.reduce((sum, scope) => sum + getRegionalScopeValue(year, regions, scope), 0);
+}
+
+function getTrendPoints(regions: CountryFilter[], scopes: EmissionsScope[], fromYear: number, toYear: number) {
   return scopeTrend
     .filter((item) => {
       const year = Number(item.year.replace("FY", ""));
@@ -271,22 +289,22 @@ function getTrendPoints(region: RegionFilter, scopes: EmissionsScope[], fromYear
     })
     .map((item) => ({
       year: item.year,
-      value: getRegionalScopesValue(item.year, region, scopes),
+      value: getRegionalScopesValue(item.year, regions, scopes),
     }));
 }
 
-function getScopeMix(region: RegionFilter, year: number) {
+function getScopeMix(regions: CountryFilter[], year: number) {
   const fiscalYear = `FY${year}`;
   return emissionsScopes.map((scope) => ({
     label: scope,
-    value: getRegionalScopeValue(fiscalYear, region, scope),
+    value: getRegionalScopeValue(fiscalYear, regions, scope),
   }));
 }
 
-function getRegionalSustainabilityTrend(region: RegionFilter, fromYear: number, toYear: number) {
-  const regional = getFilteredRegion(region);
-  const renewableAdjustment = regional ? regional.renewableEnergy - metrics.renewableEnergyCurrent : 0;
-  const scoreAdjustment = regional ? regional.sustainabilityScore - metrics.sustainabilityScoreCurrent : 0;
+function getRegionalSustainabilityTrend(regions: CountryFilter[], fromYear: number, toYear: number) {
+  const selectedMetrics = getCurrentMetrics(regions);
+  const renewableAdjustment = regions.length === countries.length ? 0 : selectedMetrics.renewableEnergy - metrics.renewableEnergyCurrent;
+  const scoreAdjustment = regions.length === countries.length ? 0 : selectedMetrics.sustainabilityScore - metrics.sustainabilityScoreCurrent;
   return sustainabilityTrend
     .filter((point) => {
       const year = Number(point.year.replace("FY", ""));
@@ -311,34 +329,35 @@ function formatSelectedScopes(scopes: EmissionsScope[]) {
   return scopes.length === emissionsScopes.length ? "Scopes 1:2:3" : scopes.map((scope) => scope.replace("Scope ", "S")).join(" + ");
 }
 
-function getIndicators(region: RegionFilter, scopes: EmissionsScope[], fromYear: number, toYear: number): Indicator[] {
+function getIndicators(regions: CountryFilter[], scopes: EmissionsScope[], fromYear: number, toYear: number): Indicator[] {
   const fromIndex = getIndicatorYearIndex(fromYear);
   const toIndex = getIndicatorYearIndex(toYear);
-  const selectedRegionData = getFilteredRegion(region);
-  const totalFactor = region === "All" ? 1 : selectedRegionData!.fy2024 / metrics.priorYearEmissions;
+  const selectedRows = getSelectedRegionRows(regions);
+  const totalFactor = selectedRows.reduce((sum, row) => sum + row.fy2024, 0) / metrics.priorYearEmissions;
   const totalSeries = sustainabilityTrend.map((point) => Math.round(point.emissions * totalFactor));
-  const scope1Series = scopeTrend.map((point) => getRegionalScopeValue(point.year, region, "Scope 1"));
-  const scope2Series = scopeTrend.map((point) => getRegionalScopeValue(point.year, region, "Scope 2"));
-  const scope3Series = scopeTrend.map((point) => getRegionalScopeValue(point.year, region, "Scope 3"));
-  const currentTotal = scopes.length === emissionsScopes.length ? totalSeries[toIndex] : getRegionalScopesValue(`FY${toYear}`, region, scopes);
-  const previousTotal = scopes.length === emissionsScopes.length ? totalSeries[fromIndex] : getRegionalScopesValue(`FY${fromYear}`, region, scopes);
-  const regionAdjustment = selectedRegionData
-    ? {
-        renewable: selectedRegionData.renewableEnergy - metrics.renewableEnergyCurrent,
-        score: selectedRegionData.sustainabilityScore - metrics.sustainabilityScoreCurrent,
-      }
-    : { renewable: 0, score: 0 };
+  const scope1Series = scopeTrend.map((point) => getRegionalScopeValue(point.year, regions, "Scope 1"));
+  const scope2Series = scopeTrend.map((point) => getRegionalScopeValue(point.year, regions, "Scope 2"));
+  const scope3Series = scopeTrend.map((point) => getRegionalScopeValue(point.year, regions, "Scope 3"));
+  const currentTotal = scopes.length === emissionsScopes.length ? totalSeries[toIndex] : getRegionalScopesValue(`FY${toYear}`, regions, scopes);
+  const previousTotal = scopes.length === emissionsScopes.length ? totalSeries[fromIndex] : getRegionalScopesValue(`FY${fromYear}`, regions, scopes);
+  const selectedMetrics = getCurrentMetrics(regions);
+  const regionAdjustment = regions.length === countries.length
+    ? { renewable: 0, score: 0 }
+    : {
+        renewable: selectedMetrics.renewableEnergy - metrics.renewableEnergyCurrent,
+        score: selectedMetrics.sustainabilityScore - metrics.sustainabilityScoreCurrent,
+      };
   const renewableSeries = sustainabilityTrend.map((point) =>
     Math.max(0, Math.min(100, Number((point.renewableEnergy + regionAdjustment.renewable).toFixed(1)))),
   );
   const scoreSeries = sustainabilityTrend.map((point) =>
     Math.max(0, Math.min(100, Number((point.score + regionAdjustment.score).toFixed(1)))),
   );
-  const intensitySeries = scaleSeries(sustainabilityTrend.map((point) => point.intensity), region === "All" ? 1 : 0.96);
+  const intensitySeries = scaleSeries(sustainabilityTrend.map((point) => point.intensity), regions.length === countries.length ? 1 : 0.96);
   const energySeries = scaleSeries(sustainabilityTrend.map((point) => point.energyGWh), totalFactor);
-  const fleetSeries = sustainabilityTrend.map((point) => Math.min(100, point.fleetEv + (region === "All" ? 0 : 2)));
-  const waterSeries = scaleSeries(sustainabilityTrend.map((point) => point.waterWithdrawal000m3), region === "All" ? 1 : 0.94);
-  const wasteSeries = sustainabilityTrend.map((point) => Math.min(100, point.wasteDivertedPct + (region === "All" ? 0 : 1.5)));
+  const fleetSeries = sustainabilityTrend.map((point) => Math.min(100, point.fleetEv + (regions.length === countries.length ? 0 : 2)));
+  const waterSeries = scaleSeries(sustainabilityTrend.map((point) => point.waterWithdrawal000m3), regions.length === countries.length ? 1 : 0.94);
+  const wasteSeries = sustainabilityTrend.map((point) => Math.min(100, point.wasteDivertedPct + (regions.length === countries.length ? 0 : 1.5)));
 
   const delta = (from: number, to: number, inverse = true) => {
     if (!from) return "0.0%";
@@ -393,7 +412,7 @@ function getIndicators(region: RegionFilter, scopes: EmissionsScope[], fromYear:
       direction: currentTotal >= previousTotal ? "up" : "down",
       favourable: currentTotal < previousTotal,
       footnote: scopes.length === emissionsScopes.length ? "Assured (S1/2) · Estimated (S3)" : `${formatSelectedScopes(scopes)} selected`,
-      series: scopes.length === emissionsScopes.length ? totalSeries : scopeTrend.map((point) => getRegionalScopesValue(point.year, region, scopes)),
+      series: scopes.length === emissionsScopes.length ? totalSeries : scopeTrend.map((point) => getRegionalScopesValue(point.year, regions, scopes)),
     },
     ...scopes.map((scope) => scopeIndicators[scope]),
     {
@@ -473,9 +492,9 @@ function getIndicators(region: RegionFilter, scopes: EmissionsScope[], fromYear:
   return indicatorSet;
 }
 
-function answerReportQuestion(question: string, selectedRegion: RegionFilter) {
+function answerReportQuestion(question: string, selectedRegions: CountryFilter[]) {
   const normalized = question.toLowerCase();
-  const selectedMetrics = getCurrentMetrics(selectedRegion);
+  const selectedMetrics = getCurrentMetrics(selectedRegions);
   const bestRegion = emissionsByRegion.reduce((best, current) =>
     current.reduction > best.reduction ? current : best,
   );
@@ -522,13 +541,12 @@ function getAgentSources() {
   return ["ESG semantic model · certified", "Row-level security: UK / DE / FR"];
 }
 
-function buildScopedAgentQuestion(question: string, selectedRegion: RegionFilter) {
-  const regionScope = selectedRegion === "All" ? "all countries" : selectedRegion;
+function buildScopedAgentQuestion(question: string, selectedRegionLabel: string) {
   return [
     "You are answering from the Computacenter sustainability report demo.",
     "Customer: Northwind Manufacturing Group.",
     "Reporting scope: 2024-2025, Scope 1, Scope 2, Scope 3, UK, Germany and France.",
-    `Current page filter: ${regionScope}.`,
+    `Current page country filter: ${selectedRegionLabel}.`,
     `User question: ${question}`,
   ].join("\n");
 }
@@ -556,9 +574,10 @@ function shouldCreateAiModuleArtifact(question: string, answer: string | null) {
   );
 }
 
-function buildAiWidget(question: string, selectedRegion: RegionFilter, agentAnswer?: string | null): AiWidget {
+function buildAiWidget(question: string, selectedRegions: CountryFilter[], agentAnswer?: string | null): AiWidget {
   const normalized = question.toLowerCase();
   const timestamp = formatWidgetTimestamp();
+  const selectedRegionLabel = formatSelectedRegions(selectedRegions);
 
   if (normalized.includes("what changed") || (normalized.includes("fy2024") && normalized.includes("fy2025"))) {
     const total2024 = emissionsByScopeComparison.reduce((sum, row) => sum + row.fy2024, 0);
@@ -678,20 +697,19 @@ function buildAiWidget(question: string, selectedRegion: RegionFilter, agentAnsw
     };
   }
 
-  const rows = selectedRegion === "All"
-    ? emissionsByRegion
-    : emissionsByRegion.filter((row) => row.region === selectedRegion);
+  const rows = getSelectedRegionRows(selectedRegions);
+  const isSingleRegion = rows.length === 1;
 
   return {
     id: `widget-${Date.now()}`,
-    title: selectedRegion === "All" ? "Emissions by country" : `${selectedRegion} emissions trend`,
-    description: selectedRegion === "All"
-      ? "Dynamic regional 2025 emissions breakdown created by Rayfin Agent."
-      : `Dynamic 2024 to 2025 emissions view for ${selectedRegion}.`,
+    title: isSingleRegion ? `${rows[0].region} emissions trend` : "Emissions by country",
+    description: isSingleRegion
+      ? `Dynamic 2024 to 2025 emissions view for ${rows[0].region}.`
+      : `Dynamic regional 2025 emissions breakdown for ${selectedRegionLabel}.`,
     chartType: "bar",
     mode: "dynamic",
     updatedAt: timestamp,
-    items: selectedRegion === "All"
+    items: !isSingleRegion
       ? rows.map((row) => ({
           label: row.region,
           value: row.fy2025,
@@ -703,8 +721,8 @@ function buildAiWidget(question: string, selectedRegion: RegionFilter, agentAnsw
           { label: "2025", value: rows[0].fy2025, max: rows[0].fy2024, suffix: " tCO2e" },
         ],
     table: {
-      columns: selectedRegion === "All" ? ["Country", "2024", "2025", "Reduction"] : ["Period", "Emissions"],
-      rows: selectedRegion === "All"
+      columns: !isSingleRegion ? ["Country", "2024", "2025", "Reduction"] : ["Period", "Emissions"],
+      rows: !isSingleRegion
         ? rows.map((row) => [
             row.region,
             `${formatNumber(row.fy2024)} tCO2e`,
@@ -723,17 +741,17 @@ function getWidgetConfirmation(widget: AiWidget) {
   return `I created a dynamic chart and table that you can refresh anytime: "${widget.title}". You can find it in your AI Module. Would you like a different chart type, or to compare another country or scope?`;
 }
 
-async function askFabricDataAgent(question: string, selectedRegion: RegionFilter) {
+async function askFabricDataAgent(question: string, selectedRegionLabel: string) {
   try {
-    return await askFabricDataAgentDirect(question, selectedRegion);
+    return await askFabricDataAgentDirect(question, selectedRegionLabel);
   } catch (error) {
     console.warn("Direct Fabric Data Agent MCP call failed; falling back to proxy.", error);
   }
 
-  return askFabricDataAgentViaProxy(question, selectedRegion);
+  return askFabricDataAgentViaProxy(question, selectedRegionLabel);
 }
 
-async function askFabricDataAgentDirect(question: string, selectedRegion: RegionFilter) {
+async function askFabricDataAgentDirect(question: string, selectedRegionLabel: string) {
   const token = await acquireFabricToken();
   await postMcpRequest(token, 1, "initialize", {
     protocolVersion: "2025-03-26",
@@ -751,7 +769,7 @@ async function askFabricDataAgentDirect(question: string, selectedRegion: Region
   const callResult = await postMcpRequest(token, 3, "tools/call", {
     name: tool.name,
     arguments: {
-      [questionArg]: buildScopedAgentQuestion(question, selectedRegion),
+      [questionArg]: buildScopedAgentQuestion(question, selectedRegionLabel),
     },
   });
 
@@ -823,13 +841,13 @@ async function acquireFabricToken() {
   return popupResult.accessToken;
 }
 
-async function askFabricDataAgentViaProxy(question: string, selectedRegion: RegionFilter) {
+async function askFabricDataAgentViaProxy(question: string, selectedRegionLabel: string) {
   const response = await fetch(dataAgentProxyUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       question,
-      selectedRegion,
+      selectedRegion: selectedRegionLabel,
       dataAgent: fabricDataAgent.name,
     }),
   });
@@ -898,7 +916,7 @@ async function downloadPdfFromRenderedApp() {
 
 function App() {
   const [activeSection, setActiveSection] = useState<CommentarySection>("Executive Summary");
-  const [selectedRegion, setSelectedRegion] = useState<RegionFilter>("All");
+  const [selectedRegions, setSelectedRegions] = useState<CountryFilter[]>(countries);
   const [selectedScopes, setSelectedScopes] = useState<EmissionsScope[]>(emissionsScopes);
   const [yearFrom, setYearFrom] = useState(2021);
   const [yearTo, setYearTo] = useState(2025);
@@ -928,14 +946,13 @@ function App() {
     },
   ]);
 
-  const selectedMetrics = getCurrentMetrics(selectedRegion);
-  const filteredScopeTrend = getTrendPoints(selectedRegion, selectedScopes, yearFrom, yearTo);
-  const filteredSustainabilityTrend = getRegionalSustainabilityTrend(selectedRegion, yearFrom, yearTo);
-  const scopeMix = getScopeMix(selectedRegion, yearTo);
-  const indicators = getIndicators(selectedRegion, selectedScopes, yearFrom, yearTo);
-  const regionRows = selectedRegion === "All"
-    ? emissionsByRegion
-    : emissionsByRegion.filter((row) => row.region === selectedRegion);
+  const selectedRegionLabel = formatSelectedRegions(selectedRegions);
+  const selectedMetrics = getCurrentMetrics(selectedRegions);
+  const filteredScopeTrend = getTrendPoints(selectedRegions, selectedScopes, yearFrom, yearTo);
+  const filteredSustainabilityTrend = getRegionalSustainabilityTrend(selectedRegions, yearFrom, yearTo);
+  const scopeMix = getScopeMix(selectedRegions, yearTo);
+  const indicators = getIndicators(selectedRegions, selectedScopes, yearFrom, yearTo);
+  const regionRows = getSelectedRegionRows(selectedRegions);
   const scopeTotal = useMemo(
     () => emissionsByScope.reduce((sum, item) => sum + item.tonnes, 0),
     [],
@@ -985,6 +1002,25 @@ function App() {
     setYearTo(Math.max(value, yearFrom));
   }
 
+  function toggleRegion(region: RegionFilter) {
+    if (region === "All") {
+      setSelectedRegions(countries);
+      return;
+    }
+
+    setSelectedRegions((current) => {
+      if (current.length === countries.length) {
+        return [region];
+      }
+
+      const next = current.includes(region)
+        ? current.filter((item) => item !== region)
+        : [...current, region].sort((a, b) => countries.indexOf(a) - countries.indexOf(b));
+
+      return next.length === 0 ? countries : next;
+    });
+  }
+
   function toggleScope(scope: ScopeFilter) {
     if (scope === "All") {
       setSelectedScopes(emissionsScopes);
@@ -1024,16 +1060,16 @@ function App() {
     setIsAgentThinking(true);
 
     try {
-      const liveAnswer = await askFabricDataAgent(trimmed, selectedRegion);
+      const liveAnswer = await askFabricDataAgent(trimmed, selectedRegionLabel);
       const generatedWidget = shouldCreateAiModuleArtifact(trimmed, liveAnswer)
-        ? buildAiWidget(trimmed, selectedRegion, liveAnswer)
+        ? buildAiWidget(trimmed, selectedRegions, liveAnswer)
         : null;
       if (generatedWidget) {
         saveWidgets([generatedWidget, ...aiWidgets]);
       }
       const answer = generatedWidget
         ? getWidgetConfirmation(generatedWidget)
-        : liveAnswer ?? answerReportQuestion(trimmed, selectedRegion);
+        : liveAnswer ?? answerReportQuestion(trimmed, selectedRegions);
       setConversation((current) => [
         ...current,
         {
@@ -1137,9 +1173,9 @@ function App() {
           <div className="chip-row">
             {(["All", "UK", "Germany", "France"] as RegionFilter[]).map((region) => (
               <button
-                className={selectedRegion === region ? "filter-chip active" : "filter-chip"}
+                className={(region === "All" ? selectedRegions.length === countries.length : selectedRegions.includes(region)) ? "filter-chip active" : "filter-chip"}
                 key={region}
-                onClick={() => setSelectedRegion(region)}
+                onClick={() => toggleRegion(region)}
                 type="button"
               >
                 {region === "All" ? "All countries" : region}
@@ -1222,18 +1258,17 @@ function App() {
             {(["All", "UK", "Germany", "France"] as RegionFilter[]).map((region) => (
               <label className="radio-card" key={region}>
                 <input
-                  type="radio"
-                  name="region"
+                  type="checkbox"
                   value={region}
-                  checked={selectedRegion === region}
-                  onChange={() => setSelectedRegion(region)}
+                  checked={region === "All" ? selectedRegions.length === countries.length : selectedRegions.includes(region)}
+                  onChange={() => toggleRegion(region)}
                 />
                 <span>{region === "All" ? "All regions" : region}</span>
               </label>
             ))}
           </fieldset>
           <div className="map-card fabric-map" aria-label="Fabric Maps real map preview">
-            <FabricMap selectedRegion={selectedRegion} onSelectRegion={setSelectedRegion} />
+            <FabricMap selectedRegions={selectedRegions} onToggleRegion={toggleRegion} />
             <div className="map-caption">
               Interactive map surface for demo. Production pattern: Fabric Maps / Azure Maps visual bound to SustainabilityLakehouse geography.
             </div>
@@ -1262,7 +1297,7 @@ function App() {
                 <h3>{selectedScopes.length === emissionsScopes.length ? "Total emissions trend" : `${formatSelectedScopes(selectedScopes)} emissions trend`}</h3>
                 <p>Animated line view by selected scope</p>
               </div>
-              <span className="pill">{selectedRegion === "All" ? "All countries" : selectedRegion}</span>
+              <span className="pill">{selectedRegionLabel}</span>
             </div>
             <TrendLineChart points={filteredScopeTrend} />
           </article>
@@ -1270,7 +1305,7 @@ function App() {
             <div className="analytics-card-header">
               <div>
                 <h3>Total Scope Mix</h3>
-                <p>{selectedRegion === "All" ? "All countries" : selectedRegion} · {yearTo} · Scope 1, 2 and 3</p>
+                <p>{selectedRegionLabel} · {yearTo} · Scope 1, 2 and 3</p>
               </div>
             </div>
             <DonutChart items={scopeMix} />
@@ -1321,7 +1356,7 @@ function App() {
                 <p>2025 operating comparison</p>
               </div>
             </div>
-            <CountryTable selectedRegion={selectedRegion} />
+            <CountryTable selectedRegions={selectedRegions} />
           </article>
         </div>
       </section>
@@ -1488,7 +1523,7 @@ function App() {
         onAsk={askDataAgent}
         onClose={() => setIsAgentOpen(false)}
         onQuestionChange={setQuestion}
-        selectedRegion={selectedRegion}
+        selectedRegionLabel={selectedRegionLabel}
       />
     </>
   );
@@ -1510,7 +1545,7 @@ function AgentPanel({
   onAsk,
   onClose,
   onQuestionChange,
-  selectedRegion,
+  selectedRegionLabel,
 }: {
   isOpen: boolean;
   question: string;
@@ -1519,7 +1554,7 @@ function AgentPanel({
   onAsk: (question?: string) => void;
   onClose: () => void;
   onQuestionChange: (question: string) => void;
-  selectedRegion: RegionFilter;
+  selectedRegionLabel: string;
 }) {
   return (
     <div className={isOpen ? "agent-drawer-shell open export-hidden" : "agent-drawer-shell export-hidden"} aria-hidden={!isOpen}>
@@ -1535,7 +1570,7 @@ function AgentPanel({
         </div>
         <div className="agent-context-strip" aria-label="Agent context">
           <span>Context:</span>
-          <strong>{selectedRegion === "All" ? "All countries" : selectedRegion}</strong>
+          <strong>{selectedRegionLabel}</strong>
           <strong>Scopes 1:2:3</strong>
           <strong>2021-2025</strong>
         </div>
@@ -1592,11 +1627,11 @@ function AgentPanel({
 }
 
 function FabricMap({
-  selectedRegion,
-  onSelectRegion,
+  selectedRegions,
+  onToggleRegion,
 }: {
-  selectedRegion: RegionFilter;
-  onSelectRegion: (region: RegionFilter) => void;
+  selectedRegions: CountryFilter[];
+  onToggleRegion: (region: RegionFilter) => void;
 }) {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<atlas.Map | null>(null);
@@ -1645,7 +1680,7 @@ function FabricMap({
     markersRef.current = [];
 
     emissionsByRegion.forEach((item) => {
-      const isActive = selectedRegion === "All" || selectedRegion === item.region;
+      const isActive = selectedRegions.includes(item.region);
       const marker = new atlas.HtmlMarker({
         position: item.coordinates,
         pixelOffset: [0, -24],
@@ -1653,10 +1688,10 @@ function FabricMap({
       });
 
       map.markers.add(marker);
-      map.events.add("click", marker, () => onSelectRegion(item.region));
+      map.events.add("click", marker, () => onToggleRegion(item.region));
       markersRef.current.push(marker);
     });
-  }, [onSelectRegion, selectedRegion]);
+  }, [onToggleRegion, selectedRegions]);
 
   return <div className="fabric-map-canvas" ref={mapContainerRef} />;
 }
@@ -1828,10 +1863,8 @@ function HorizontalBars({ items }: { items: Array<{ category: string; tonnes: nu
   );
 }
 
-function CountryTable({ selectedRegion }: { selectedRegion: RegionFilter }) {
-  const rows = selectedRegion === "All"
-    ? emissionsByRegion
-    : emissionsByRegion.filter((row) => row.region === selectedRegion);
+function CountryTable({ selectedRegions }: { selectedRegions: CountryFilter[] }) {
+  const rows = getSelectedRegionRows(selectedRegions);
 
   return (
     <table className="country-table">
