@@ -2,6 +2,14 @@
 
 This document records source-controlled changes for the Computacenter Rayfin/Fabric sustainability demo app.
 
+## 2026-09-21 - Multi-scope key indicator filtering
+
+### What changed
+
+- Changed Scope filtering from single-select to multi-select so users can view Scope 1, 2, 3, or any combination.
+- Made Key Indicators swap cards based on the selected scope count: all scopes show Scope 1-3 cards; one scope adds Water and Waste; two scopes add Water and omit Waste.
+- Added Water Withdrawal and Waste Diverted from Landfill metrics to the consolidated `SustainabilityTrend_FY2021_FY2025.csv` Lakehouse source file.
+
 ## 2026-09-21 - Expanded Scope 1-3 key indicators
 
 ### What changed

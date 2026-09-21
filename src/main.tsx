@@ -10,6 +10,7 @@ import "./styles.css";
 type CommentarySection = "Executive Summary" | "Recommendations";
 type RegionFilter = "All" | "UK" | "Germany" | "France";
 type ScopeFilter = "All" | "Scope 1" | "Scope 2" | "Scope 3";
+type EmissionsScope = Exclude<ScopeFilter, "All">;
 type ThemeMode = "light" | "dark";
 
 type AgentMessage = {
@@ -113,7 +114,9 @@ const emissionsByScope = [
   { scope: "Scope 3", tonnes: 25713 },
 ];
 
-const emissionsByRegionScope: Record<Exclude<RegionFilter, "All">, Record<"FY2024" | "FY2025", Record<Exclude<ScopeFilter, "All">, number>>> = {
+const emissionsScopes: EmissionsScope[] = ["Scope 1", "Scope 2", "Scope 3"];
+
+const emissionsByRegionScope: Record<Exclude<RegionFilter, "All">, Record<"FY2024" | "FY2025", Record<EmissionsScope, number>>> = {
   UK: {
     FY2024: { "Scope 1": 6800, "Scope 2": 5300, "Scope 3": 15100 },
     FY2025: { "Scope 1": 5576, "Scope 2": 4346, "Scope 3": 12382 },
@@ -129,11 +132,11 @@ const emissionsByRegionScope: Record<Exclude<RegionFilter, "All">, Record<"FY202
 };
 
 const sustainabilityTrend = [
-  { year: "FY2021", emissions: 52800, scope1: 18200, scope2: 14200, scope3: 20400, renewableEnergy: 41, score: 62, intensity: 64, energyGWh: 92.1, fleetEv: 6 },
-  { year: "FY2022", emissions: 50520, scope1: 17100, scope2: 13150, scope3: 20270, renewableEnergy: 44, score: 66, intensity: 58, energyGWh: 90.2, fleetEv: 11 },
-  { year: "FY2023", emissions: 48200, scope1: 15800, scope2: 12100, scope3: 20300, renewableEnergy: 49, score: 70, intensity: 53, energyGWh: 88.9, fleetEv: 17 },
-  { year: "FY2024", emissions: 56000, scope1: 13800, scope2: 10800, scope3: 31400, renewableEnergy: 46.3, score: 70.3, intensity: 51, energyGWh: 94, fleetEv: 22 },
-  { year: "FY2025", emissions: 45854, scope1: 11299, scope2: 8842, scope3: 25713, renewableEnergy: 69.3, score: 83, intensity: 44.8, energyGWh: 88.36, fleetEv: 29 },
+  { year: "FY2021", emissions: 52800, scope1: 18200, scope2: 14200, scope3: 20400, renewableEnergy: 41, score: 62, intensity: 64, energyGWh: 92.1, fleetEv: 6, waterWithdrawal000m3: 120.0, wasteDivertedPct: 70.6 },
+  { year: "FY2022", emissions: 50520, scope1: 17100, scope2: 13150, scope3: 20270, renewableEnergy: 44, score: 66, intensity: 58, energyGWh: 90.2, fleetEv: 11, waterWithdrawal000m3: 116.0, wasteDivertedPct: 73.4 },
+  { year: "FY2023", emissions: 48200, scope1: 15800, scope2: 12100, scope3: 20300, renewableEnergy: 49, score: 70, intensity: 53, energyGWh: 88.9, fleetEv: 17, waterWithdrawal000m3: 112.5, wasteDivertedPct: 76.1 },
+  { year: "FY2024", emissions: 56000, scope1: 13800, scope2: 10800, scope3: 31400, renewableEnergy: 46.3, score: 70.3, intensity: 51, energyGWh: 94, fleetEv: 22, waterWithdrawal000m3: 110.0, wasteDivertedPct: 78.5 },
+  { year: "FY2025", emissions: 45854, scope1: 11299, scope2: 8842, scope3: 25713, renewableEnergy: 69.3, score: 83, intensity: 44.8, energyGWh: 88.36, fleetEv: 29, waterWithdrawal000m3: 103.0, wasteDivertedPct: 82.0 },
 ];
 
 const scopeTrend = sustainabilityTrend.map(({ year, scope1, scope2, scope3 }) => ({ year, scope1, scope2, scope3 }));
@@ -225,7 +228,7 @@ function getScopeValue(item: typeof scopeTrend[number], scope: ScopeFilter) {
   return item.scope1 + item.scope2 + item.scope3;
 }
 
-function getScopeKey(scope: Exclude<ScopeFilter, "All">) {
+function getScopeKey(scope: EmissionsScope) {
   if (scope === "Scope 1") return "scope1";
   if (scope === "Scope 2") return "scope2";
   return "scope3";
@@ -256,7 +259,11 @@ function getRegionalScopeValue(year: string, region: RegionFilter, scope: ScopeF
   return Math.round(getScopeValue(global, "All") * (regionFy2024 / metrics.priorYearEmissions));
 }
 
-function getTrendPoints(region: RegionFilter, scope: ScopeFilter, fromYear: number, toYear: number) {
+function getRegionalScopesValue(year: string, region: RegionFilter, scopes: EmissionsScope[]) {
+  return scopes.reduce((sum, scope) => sum + getRegionalScopeValue(year, region, scope), 0);
+}
+
+function getTrendPoints(region: RegionFilter, scopes: EmissionsScope[], fromYear: number, toYear: number) {
   return scopeTrend
     .filter((item) => {
       const year = Number(item.year.replace("FY", ""));
@@ -264,13 +271,13 @@ function getTrendPoints(region: RegionFilter, scope: ScopeFilter, fromYear: numb
     })
     .map((item) => ({
       year: item.year,
-      value: getRegionalScopeValue(item.year, region, scope),
+      value: getRegionalScopesValue(item.year, region, scopes),
     }));
 }
 
 function getScopeMix(region: RegionFilter, year: number) {
   const fiscalYear = `FY${year}`;
-  return (["Scope 1", "Scope 2", "Scope 3"] as Array<Exclude<ScopeFilter, "All">>).map((scope) => ({
+  return emissionsScopes.map((scope) => ({
     label: scope,
     value: getRegionalScopeValue(fiscalYear, region, scope),
   }));
@@ -300,7 +307,11 @@ function scaleSeries(series: number[], factor: number) {
   return series.map((value) => Math.round(value * factor * 10) / 10);
 }
 
-function getIndicators(region: RegionFilter, scope: ScopeFilter, fromYear: number, toYear: number): Indicator[] {
+function formatSelectedScopes(scopes: EmissionsScope[]) {
+  return scopes.length === emissionsScopes.length ? "Scopes 1:2:3" : scopes.map((scope) => scope.replace("Scope ", "S")).join(" + ");
+}
+
+function getIndicators(region: RegionFilter, scopes: EmissionsScope[], fromYear: number, toYear: number): Indicator[] {
   const fromIndex = getIndicatorYearIndex(fromYear);
   const toIndex = getIndicatorYearIndex(toYear);
   const selectedRegionData = getFilteredRegion(region);
@@ -309,8 +320,8 @@ function getIndicators(region: RegionFilter, scope: ScopeFilter, fromYear: numbe
   const scope1Series = scopeTrend.map((point) => getRegionalScopeValue(point.year, region, "Scope 1"));
   const scope2Series = scopeTrend.map((point) => getRegionalScopeValue(point.year, region, "Scope 2"));
   const scope3Series = scopeTrend.map((point) => getRegionalScopeValue(point.year, region, "Scope 3"));
-  const currentTotal = scope === "All" ? totalSeries[toIndex] : getRegionalScopeValue(`FY${toYear}`, region, scope);
-  const previousTotal = scope === "All" ? totalSeries[fromIndex] : getRegionalScopeValue(`FY${fromYear}`, region, scope);
+  const currentTotal = scopes.length === emissionsScopes.length ? totalSeries[toIndex] : getRegionalScopesValue(`FY${toYear}`, region, scopes);
+  const previousTotal = scopes.length === emissionsScopes.length ? totalSeries[fromIndex] : getRegionalScopesValue(`FY${fromYear}`, region, scopes);
   const regionAdjustment = selectedRegionData
     ? {
         renewable: selectedRegionData.renewableEnergy - metrics.renewableEnergyCurrent,
@@ -326,12 +337,50 @@ function getIndicators(region: RegionFilter, scope: ScopeFilter, fromYear: numbe
   const intensitySeries = scaleSeries(sustainabilityTrend.map((point) => point.intensity), region === "All" ? 1 : 0.96);
   const energySeries = scaleSeries(sustainabilityTrend.map((point) => point.energyGWh), totalFactor);
   const fleetSeries = sustainabilityTrend.map((point) => Math.min(100, point.fleetEv + (region === "All" ? 0 : 2)));
+  const waterSeries = scaleSeries(sustainabilityTrend.map((point) => point.waterWithdrawal000m3), region === "All" ? 1 : 0.94);
+  const wasteSeries = sustainabilityTrend.map((point) => Math.min(100, point.wasteDivertedPct + (region === "All" ? 0 : 1.5)));
 
   const delta = (from: number, to: number, inverse = true) => {
     if (!from) return "0.0%";
     const pct = ((to - from) / from) * 100;
     const signed = pct >= 0 ? "+" : "";
     return `${inverse && pct < 0 ? "▼ " : pct >= 0 ? "▲ " : "▼ "}${signed}${pct.toFixed(1)}% ${fromYear}–${toYear}`;
+  };
+
+  const scopeIndicators: Record<EmissionsScope, Indicator> = {
+    "Scope 1": {
+      title: "Scope 1 — direct",
+      protocol: "GHG Protocol",
+      value: formatNumber(scope1Series[toIndex]),
+      unit: "tCO2e",
+      delta: delta(scope1Series[fromIndex], scope1Series[toIndex]),
+      direction: scope1Series[toIndex] >= scope1Series[fromIndex] ? "up" : "down",
+      favourable: scope1Series[toIndex] < scope1Series[fromIndex],
+      footnote: "Metered · 99% coverage",
+      series: scope1Series,
+    },
+    "Scope 2": {
+      title: "Scope 2 — electricity",
+      protocol: "GHG Protocol",
+      value: formatNumber(scope2Series[toIndex]),
+      unit: "tCO2e",
+      delta: delta(scope2Series[fromIndex], scope2Series[toIndex]),
+      direction: scope2Series[toIndex] >= scope2Series[fromIndex] ? "up" : "down",
+      favourable: scope2Series[toIndex] < scope2Series[fromIndex],
+      footnote: "Invoiced · dual reporting",
+      series: scope2Series,
+    },
+    "Scope 3": {
+      title: "Scope 3 — value chain",
+      protocol: "GHG Protocol",
+      value: formatNumber(scope3Series[toIndex]),
+      unit: "tCO2e",
+      delta: delta(scope3Series[fromIndex], scope3Series[toIndex]),
+      direction: scope3Series[toIndex] >= scope3Series[fromIndex] ? "up" : "down",
+      favourable: scope3Series[toIndex] < scope3Series[fromIndex],
+      footnote: "58% supplier-specific",
+      series: scope3Series,
+    },
   };
 
   const indicatorSet: Indicator[] = [
@@ -343,42 +392,10 @@ function getIndicators(region: RegionFilter, scope: ScopeFilter, fromYear: numbe
       delta: delta(previousTotal, currentTotal),
       direction: currentTotal >= previousTotal ? "up" : "down",
       favourable: currentTotal < previousTotal,
-      footnote: scope === "All" ? "Assured (S1/2) · Estimated (S3)" : `${scope} selected`,
-      series: scope === "All" ? totalSeries : scopeTrend.map((point) => getRegionalScopeValue(point.year, region, scope)),
+      footnote: scopes.length === emissionsScopes.length ? "Assured (S1/2) · Estimated (S3)" : `${formatSelectedScopes(scopes)} selected`,
+      series: scopes.length === emissionsScopes.length ? totalSeries : scopeTrend.map((point) => getRegionalScopesValue(point.year, region, scopes)),
     },
-    {
-      title: "Scope 1 — direct",
-      protocol: "GHG Protocol",
-      value: formatNumber(scope1Series[toIndex]),
-      unit: "tCO2e",
-      delta: delta(scope1Series[fromIndex], scope1Series[toIndex]),
-      direction: scope1Series[toIndex] >= scope1Series[fromIndex] ? "up" : "down",
-      favourable: scope1Series[toIndex] < scope1Series[fromIndex],
-      footnote: "Metered · 99% coverage",
-      series: scope1Series,
-    },
-    {
-      title: "Scope 2 — electricity",
-      protocol: "GHG Protocol",
-      value: formatNumber(scope2Series[toIndex]),
-      unit: "tCO2e",
-      delta: delta(scope2Series[fromIndex], scope2Series[toIndex]),
-      direction: scope2Series[toIndex] >= scope2Series[fromIndex] ? "up" : "down",
-      favourable: scope2Series[toIndex] < scope2Series[fromIndex],
-      footnote: "Invoiced · dual reporting",
-      series: scope2Series,
-    },
-    {
-      title: "Scope 3 — value chain",
-      protocol: "GHG Protocol",
-      value: formatNumber(scope3Series[toIndex]),
-      unit: "tCO2e",
-      delta: delta(scope3Series[fromIndex], scope3Series[toIndex]),
-      direction: scope3Series[toIndex] >= scope3Series[fromIndex] ? "up" : "down",
-      favourable: scope3Series[toIndex] < scope3Series[fromIndex],
-      footnote: "58% supplier-specific",
-      series: scope3Series,
-    },
+    ...scopes.map((scope) => scopeIndicators[scope]),
     {
       title: "Carbon intensity",
       protocol: "SECR",
@@ -424,6 +441,34 @@ function getIndicators(region: RegionFilter, scope: ScopeFilter, fromYear: numbe
       series: fleetSeries,
     },
   ];
+
+  if (scopes.length <= 2) {
+    indicatorSet.push({
+      title: "Water withdrawal",
+      protocol: "ESRS E3",
+      value: waterSeries[toIndex].toFixed(0),
+      unit: "000 m³",
+      delta: delta(waterSeries[fromIndex], waterSeries[toIndex]),
+      direction: waterSeries[toIndex] >= waterSeries[fromIndex] ? "up" : "down",
+      favourable: waterSeries[toIndex] < waterSeries[fromIndex],
+      footnote: "Invoiced",
+      series: waterSeries,
+    });
+  }
+
+  if (scopes.length === 1) {
+    indicatorSet.push({
+      title: "Waste diverted from landfill",
+      protocol: "ESRS E5",
+      value: wasteSeries[toIndex].toFixed(0),
+      unit: "%",
+      delta: delta(wasteSeries[fromIndex], wasteSeries[toIndex], false),
+      direction: wasteSeries[toIndex] >= wasteSeries[fromIndex] ? "up" : "down",
+      favourable: wasteSeries[toIndex] > wasteSeries[fromIndex],
+      footnote: "Contractor returns",
+      series: wasteSeries,
+    });
+  }
 
   return indicatorSet;
 }
@@ -854,7 +899,7 @@ async function downloadPdfFromRenderedApp() {
 function App() {
   const [activeSection, setActiveSection] = useState<CommentarySection>("Executive Summary");
   const [selectedRegion, setSelectedRegion] = useState<RegionFilter>("All");
-  const [selectedScope, setSelectedScope] = useState<ScopeFilter>("All");
+  const [selectedScopes, setSelectedScopes] = useState<EmissionsScope[]>(emissionsScopes);
   const [yearFrom, setYearFrom] = useState(2021);
   const [yearTo, setYearTo] = useState(2025);
   const [theme, setTheme] = useState<ThemeMode>(() => {
@@ -884,10 +929,10 @@ function App() {
   ]);
 
   const selectedMetrics = getCurrentMetrics(selectedRegion);
-  const filteredScopeTrend = getTrendPoints(selectedRegion, selectedScope, yearFrom, yearTo);
+  const filteredScopeTrend = getTrendPoints(selectedRegion, selectedScopes, yearFrom, yearTo);
   const filteredSustainabilityTrend = getRegionalSustainabilityTrend(selectedRegion, yearFrom, yearTo);
   const scopeMix = getScopeMix(selectedRegion, yearTo);
-  const indicators = getIndicators(selectedRegion, selectedScope, yearFrom, yearTo);
+  const indicators = getIndicators(selectedRegion, selectedScopes, yearFrom, yearTo);
   const regionRows = selectedRegion === "All"
     ? emissionsByRegion
     : emissionsByRegion.filter((row) => row.region === selectedRegion);
@@ -938,6 +983,25 @@ function App() {
 
   function updateYearTo(value: number) {
     setYearTo(Math.max(value, yearFrom));
+  }
+
+  function toggleScope(scope: ScopeFilter) {
+    if (scope === "All") {
+      setSelectedScopes(emissionsScopes);
+      return;
+    }
+
+    setSelectedScopes((current) => {
+      if (current.length === emissionsScopes.length) {
+        return [scope];
+      }
+
+      const next = current.includes(scope)
+        ? current.filter((item) => item !== scope)
+        : [...current, scope].sort((a, b) => emissionsScopes.indexOf(a) - emissionsScopes.indexOf(b));
+
+      return next.length === 0 ? emissionsScopes : next;
+    });
   }
 
   async function askDataAgent(nextQuestion = question) {
@@ -1088,9 +1152,9 @@ function App() {
           <div className="chip-row">
             {(["All", "Scope 1", "Scope 2", "Scope 3"] as ScopeFilter[]).map((scope) => (
               <button
-                className={selectedScope === scope ? "filter-chip active" : "filter-chip"}
+                className={(scope === "All" ? selectedScopes.length === emissionsScopes.length : selectedScopes.includes(scope)) ? "filter-chip active" : "filter-chip"}
                 key={scope}
-                onClick={() => setSelectedScope(scope)}
+                onClick={() => toggleScope(scope)}
                 type="button"
               >
                 {scope === "All" ? "Scopes 1:2:3" : scope}
@@ -1195,7 +1259,7 @@ function App() {
           <article className="analytics-card wide">
             <div className="analytics-card-header">
               <div>
-                <h3>{selectedScope === "All" ? "Total emissions trend" : `${selectedScope} emissions trend`}</h3>
+                <h3>{selectedScopes.length === emissionsScopes.length ? "Total emissions trend" : `${formatSelectedScopes(selectedScopes)} emissions trend`}</h3>
                 <p>Animated line view by selected scope</p>
               </div>
               <span className="pill">{selectedRegion === "All" ? "All countries" : selectedRegion}</span>
