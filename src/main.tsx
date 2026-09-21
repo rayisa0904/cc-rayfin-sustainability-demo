@@ -1199,30 +1199,52 @@ function getExportFilename(format: ExportFormat) {
 }
 
 function getExportPackage(format: ExportFormat) {
-  const packages: Record<ExportFormat, { orientation: "portrait" | "landscape"; selectors: string[]; title: string }> = {
+  const packages: Record<ExportFormat, { orientation: "portrait" | "landscape"; pages: string[][]; title: string }> = {
     "board-pack": {
       orientation: "landscape",
       title: "Board pack",
-      selectors: [".hero", "#executive-narrative", "#scorecard", "#insights", "#kpi-movement"],
+      pages: [[".hero"], ["#executive-narrative"], ["#scorecard"], ["#insights"], ["#kpi-movement"]],
     },
     "regulatory-annex": {
       orientation: "portrait",
       title: "Regulatory annex",
-      selectors: ["#scorecard", "#kpi-movement", "#lineage"],
+      pages: [["#scorecard"], ["#kpi-movement"], ["#lineage"]],
     },
     "country-report": {
       orientation: "portrait",
       title: "Country report",
-      selectors: [".hero", "#executive-narrative", "#scorecard", "#emissions-map", "#insights"],
+      pages: [["#executive-narrative", "#scorecard"], ["#emissions-map", "#insights"]],
     },
     "current-view": {
       orientation: "portrait",
       title: "Current view",
-      selectors: [".hero", "#scorecard", "#executive-narrative", "#emissions-map", "#insights", "#kpi-movement", "#ai-module", "#lineage"],
+      pages: [[".hero"], ["#scorecard"], ["#executive-narrative"], ["#emissions-map"], ["#insights"], ["#kpi-movement"], ["#ai-module"], ["#lineage"]],
     },
   };
 
   return packages[format];
+}
+
+function createExportCompositePage(sections: HTMLElement[], width: number) {
+  const page = document.createElement("div");
+  page.className = "export-composite-page";
+  page.style.position = "fixed";
+  page.style.left = "-10000px";
+  page.style.top = "0";
+  page.style.width = `${width}px`;
+  page.style.padding = "16px";
+  page.style.background = getComputedStyle(document.body).backgroundColor;
+  page.style.display = "grid";
+  page.style.gap = "18px";
+
+  sections.forEach((section) => {
+    const clone = section.cloneNode(true) as HTMLElement;
+    clone.classList.remove("export-hidden");
+    page.appendChild(clone);
+  });
+
+  document.body.appendChild(page);
+  return page;
 }
 
 async function downloadPdfFromRenderedApp(format: ExportFormat) {
@@ -1232,11 +1254,15 @@ async function downloadPdfFromRenderedApp(format: ExportFormat) {
   }
 
   const exportPackage = getExportPackage(format);
-  const sections = exportPackage.selectors
-    .map((selector) => document.querySelector(selector) as HTMLElement | null)
-    .filter((section): section is HTMLElement => Boolean(section));
+  const pages = exportPackage.pages
+    .map((pageSelectors) =>
+      pageSelectors
+        .map((selector) => document.querySelector(selector) as HTMLElement | null)
+        .filter((section): section is HTMLElement => Boolean(section)),
+    )
+    .filter((pageSections) => pageSections.length > 0);
 
-  if (sections.length === 0) {
+  if (pages.length === 0) {
     throw new Error(`No sections are available for ${exportPackage.title}.`);
   }
 
@@ -1253,19 +1279,25 @@ async function downloadPdfFromRenderedApp(format: ExportFormat) {
   let isFirstPage = true;
 
   try {
-    for (const section of sections) {
-      const wasExportHidden = section.classList.contains("export-hidden");
-      section.classList.remove("export-hidden");
-      const canvas = await html2canvas(section, {
+    for (const pageSections of pages) {
+      const hiddenSections = pageSections.filter((section) => section.classList.contains("export-hidden"));
+      hiddenSections.forEach((section) => section.classList.remove("export-hidden"));
+      const exportElement = pageSections.length === 1
+        ? pageSections[0]
+        : createExportCompositePage(pageSections, app.clientWidth);
+
+      const canvas = await html2canvas(exportElement, {
         backgroundColor: bodyBackground,
         scale: 2,
         useCORS: true,
         windowWidth: document.documentElement.scrollWidth,
-        windowHeight: section.scrollHeight,
+        windowHeight: exportElement.scrollHeight,
       });
-      if (wasExportHidden) {
-        section.classList.add("export-hidden");
+
+      if (pageSections.length > 1) {
+        exportElement.remove();
       }
+      hiddenSections.forEach((section) => section.classList.add("export-hidden"));
 
       if (!isFirstPage) {
         pdf.addPage();

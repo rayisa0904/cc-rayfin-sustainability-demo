@@ -8,6 +8,7 @@ This document records source-controlled changes for the Computacenter Rayfin/Fab
 
 - Changed PDF generation so each export format uses a distinct curated section package rather than exporting the same full page.
 - Export now renders one selected panel per PDF page to avoid cutting images or panels across page boundaries.
+- Country Report now combines Executive Narrative + Key Indicators on one page, and Regional Map + Performance Insights on one page.
 - Removed the unused All / Charts tab strip from the AI Module panel.
 
 ## 2026-09-21 - Export PDF format selector
