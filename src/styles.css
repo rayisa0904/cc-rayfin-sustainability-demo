@@ -235,6 +235,27 @@ a {
   font-size: 13px;
 }
 
+.filter-reset {
+  margin-left: auto;
+  border: 1px solid var(--cp-border);
+  border-radius: 999px;
+  padding: 8px 14px;
+  background: var(--cp-surface);
+  color: var(--cp-text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 180ms ease, border-color 180ms ease, color 180ms ease, background 180ms ease;
+}
+
+.filter-reset:hover {
+  transform: translateY(-1px);
+  border-color: var(--cp-accent);
+  background: var(--cp-accent-soft);
+  color: var(--cp-accent);
+}
+
 .period-slider {
   display: flex;
   gap: 10px;

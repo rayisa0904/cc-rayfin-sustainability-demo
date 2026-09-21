@@ -1075,6 +1075,13 @@ function App() {
     setYearTo(Math.max(value, yearFrom));
   }
 
+  function resetFilters() {
+    setSelectedRegions(countries);
+    setSelectedScopes(emissionsScopes);
+    setYearFrom(2021);
+    setYearTo(2025);
+  }
+
   function toggleRegion(region: RegionFilter) {
     if (region === "All") {
       setSelectedRegions(countries);
@@ -1299,6 +1306,9 @@ function App() {
             <output>{yearTo}</output>
           </div>
         </div>
+        <button className="filter-reset" onClick={resetFilters} type="button" aria-label="Reset report filters">
+          Reset
+        </button>
       </section>
 
       <section className="panel key-indicators-panel" id="scorecard">
@@ -1317,7 +1327,7 @@ function App() {
         </div>
       </section>
 
-      <section className="executive-narrative-panel" id="executive-narrative">
+      <section className="panel executive-narrative-panel" id="executive-narrative">
         <div className="section-heading narrative-heading">
           <div>
             <h2>Executive narrative</h2>

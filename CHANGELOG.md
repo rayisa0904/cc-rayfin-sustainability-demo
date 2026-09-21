@@ -2,6 +2,13 @@
 
 This document records source-controlled changes for the Computacenter Rayfin/Fabric sustainability demo app.
 
+## 2026-09-21 - Narrative panel and filter reset
+
+### What changed
+
+- Moved the Executive Narrative title and description inside the narrative panel to match the rest of the page structure.
+- Added a right-aligned Reset button to the filter strip that restores all countries, all scopes, and the 2021-2025 period.
+
 ## 2026-09-21 - Filter-driven executive narrative
 
 ### What changed
