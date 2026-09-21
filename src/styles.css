@@ -23,6 +23,10 @@
   --cp-panel-strong: rgba(255, 255, 255, 0.96);
   --cp-sheen: rgba(255, 255, 255, 0.55);
   --cp-highlight: rgba(0, 91, 170, 0.12);
+  --kpi-positive: #00a85a;
+  --kpi-positive-bg: rgba(0, 168, 90, 0.16);
+  --kpi-negative: #c4314b;
+  --kpi-negative-bg: rgba(196, 49, 75, 0.14);
   --cc-gradient-soft: linear-gradient(135deg, var(--cp-surface) 0%, var(--cp-bg-elevated) 46%, var(--cp-accent-soft) 100%);
   --cc-gradient-strong: linear-gradient(135deg, var(--cp-accent) 0%, var(--cp-accent-hover) 58%, var(--cp-text) 100%);
   --hero-gradient: linear-gradient(135deg, #005baa 0%, #004b8d 56%, #12324a 100%);
@@ -52,6 +56,10 @@ html[data-theme="dark"] {
   --cp-panel-strong: rgba(19, 36, 58, 0.96);
   --cp-sheen: rgba(255, 255, 255, 0.08);
   --cp-highlight: rgba(93, 168, 255, 0.2);
+  --kpi-positive: #00b050;
+  --kpi-positive-bg: rgba(0, 176, 80, 0.22);
+  --kpi-negative: #ff7c96;
+  --kpi-negative-bg: rgba(255, 124, 150, 0.16);
   --cc-gradient-soft: linear-gradient(135deg, var(--cp-surface) 0%, var(--cp-bg-elevated) 46%, var(--cp-accent-soft) 100%);
   --cc-gradient-strong: linear-gradient(135deg, #102b4e 0%, #005baa 56%, #12324a 100%);
   --hero-gradient: linear-gradient(135deg, #005baa 0%, #004b8d 56%, #12324a 100%);
@@ -655,13 +663,13 @@ label {
 }
 
 .kpi-delta.favourable {
-  background: rgba(0, 150, 94, 0.14);
-  color: var(--cp-success);
+  background: var(--kpi-positive-bg);
+  color: var(--kpi-positive);
 }
 
 .kpi-delta.adverse {
-  background: rgba(196, 49, 75, 0.14);
-  color: var(--cp-danger);
+  background: var(--kpi-negative-bg);
+  color: var(--kpi-negative);
 }
 
 .kpi-bottom small {
@@ -681,27 +689,27 @@ label {
 
 .spark-line {
   fill: none;
-  stroke: var(--cp-success);
+  stroke: var(--kpi-positive);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 3;
 }
 
 .sparkline.adverse .spark-line {
-  stroke: var(--cp-danger);
+  stroke: var(--kpi-negative);
 }
 
 .sparkline.adverse .spark-area {
-  fill: rgba(196, 49, 75, 0.1);
+  fill: var(--kpi-negative-bg);
 }
 
 .spark-point {
   fill: currentColor;
-  color: var(--cp-success);
+  color: var(--kpi-positive);
 }
 
 .sparkline.adverse .spark-point {
-  color: var(--cp-danger);
+  color: var(--kpi-negative);
 }
 
 .insights-panel {
