@@ -1648,7 +1648,6 @@ label {
   font-size: 28px;
 }
 
-.ai-module-tabs,
 .ai-module-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1660,10 +1659,6 @@ label {
   border: 1px solid var(--cp-border);
   border-radius: 5px;
   background: var(--cp-panel-strong);
-}
-
-.ai-module-tabs {
-  justify-content: flex-start;
 }
 
 .ai-module-actions p {
@@ -3027,7 +3022,6 @@ input,
 .commentary-editor,
 .agent-prompt,
 .ai-module-hero,
-.ai-module-tabs,
 .ai-module-actions,
 .focus-card,
 .widget-table-wrap,

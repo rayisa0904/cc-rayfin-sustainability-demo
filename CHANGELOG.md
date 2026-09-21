@@ -2,6 +2,14 @@
 
 This document records source-controlled changes for the Computacenter Rayfin/Fabric sustainability demo app.
 
+## 2026-09-21 - Distinct PDF packages and AI Module cleanup
+
+### What changed
+
+- Changed PDF generation so each export format uses a distinct curated section package rather than exporting the same full page.
+- Export now renders one selected panel per PDF page to avoid cutting images or panels across page boundaries.
+- Removed the unused All / Charts tab strip from the AI Module panel.
+
 ## 2026-09-21 - Export PDF format selector
 
 ### What changed

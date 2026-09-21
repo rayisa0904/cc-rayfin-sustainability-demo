@@ -1198,49 +1198,92 @@ function getExportFilename(format: ExportFormat) {
   return `Sustainability_Green_Energy_Emissions_Report_NWMG_${suffix}_FY2025.pdf`;
 }
 
+function getExportPackage(format: ExportFormat) {
+  const packages: Record<ExportFormat, { orientation: "portrait" | "landscape"; selectors: string[]; title: string }> = {
+    "board-pack": {
+      orientation: "landscape",
+      title: "Board pack",
+      selectors: [".hero", "#executive-narrative", "#scorecard", "#insights", "#kpi-movement"],
+    },
+    "regulatory-annex": {
+      orientation: "portrait",
+      title: "Regulatory annex",
+      selectors: ["#scorecard", "#kpi-movement", "#lineage"],
+    },
+    "country-report": {
+      orientation: "portrait",
+      title: "Country report",
+      selectors: [".hero", "#executive-narrative", "#scorecard", "#emissions-map", "#insights"],
+    },
+    "current-view": {
+      orientation: "portrait",
+      title: "Current view",
+      selectors: [".hero", "#scorecard", "#executive-narrative", "#emissions-map", "#insights", "#kpi-movement", "#ai-module", "#lineage"],
+    },
+  };
+
+  return packages[format];
+}
+
 async function downloadPdfFromRenderedApp(format: ExportFormat) {
-  const element = document.querySelector(".app-shell") as HTMLElement | null;
-  if (!element) {
+  const app = document.querySelector(".app-shell") as HTMLElement | null;
+  if (!app) {
     throw new Error("Unable to find the report app content to export.");
   }
 
-  element.classList.add("pdf-exporting");
-  await new Promise((resolve) => window.requestAnimationFrame(resolve));
+  const exportPackage = getExportPackage(format);
+  const sections = exportPackage.selectors
+    .map((selector) => document.querySelector(selector) as HTMLElement | null)
+    .filter((section): section is HTMLElement => Boolean(section));
 
-  let canvas: HTMLCanvasElement;
-  try {
-    const bodyBackground = getComputedStyle(document.body).backgroundColor;
-    canvas = await html2canvas(element, {
-      backgroundColor: bodyBackground,
-      scale: 2,
-      useCORS: true,
-      windowWidth: document.documentElement.scrollWidth,
-      windowHeight: document.documentElement.scrollHeight,
-    });
-  } finally {
-    element.classList.remove("pdf-exporting");
+  if (sections.length === 0) {
+    throw new Error(`No sections are available for ${exportPackage.title}.`);
   }
 
-  const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+  app.classList.add("pdf-exporting");
+  await new Promise((resolve) => window.requestAnimationFrame(resolve));
+
+  const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: exportPackage.orientation });
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
   const margin = 8;
-  const imageWidth = pageWidth - margin * 2;
-  const imageHeight = (canvas.height * imageWidth) / canvas.width;
-  const imageData = canvas.toDataURL("image/png");
-  const pageContentHeight = pageHeight - margin * 2;
+  const maxWidth = pageWidth - margin * 2;
+  const maxHeight = pageHeight - margin * 2;
+  const bodyBackground = getComputedStyle(document.body).backgroundColor;
+  let isFirstPage = true;
 
-  let heightLeft = imageHeight;
-  let position = margin;
+  try {
+    for (const section of sections) {
+      const wasExportHidden = section.classList.contains("export-hidden");
+      section.classList.remove("export-hidden");
+      const canvas = await html2canvas(section, {
+        backgroundColor: bodyBackground,
+        scale: 2,
+        useCORS: true,
+        windowWidth: document.documentElement.scrollWidth,
+        windowHeight: section.scrollHeight,
+      });
+      if (wasExportHidden) {
+        section.classList.add("export-hidden");
+      }
 
-  pdf.addImage(imageData, "PNG", margin, position, imageWidth, imageHeight);
-  heightLeft -= pageContentHeight;
+      if (!isFirstPage) {
+        pdf.addPage();
+      }
 
-  while (heightLeft > 0) {
-    position = margin - (imageHeight - heightLeft);
-    pdf.addPage();
-    pdf.addImage(imageData, "PNG", margin, position, imageWidth, imageHeight);
-    heightLeft -= pageContentHeight;
+      const widthRatio = maxWidth / canvas.width;
+      const heightRatio = maxHeight / canvas.height;
+      const ratio = Math.min(widthRatio, heightRatio);
+      const imageWidth = canvas.width * ratio;
+      const imageHeight = canvas.height * ratio;
+      const x = margin + (maxWidth - imageWidth) / 2;
+      const y = margin + (maxHeight - imageHeight) / 2;
+
+      pdf.addImage(canvas.toDataURL("image/png"), "PNG", x, y, imageWidth, imageHeight);
+      isFirstPage = false;
+    }
+  } finally {
+    app.classList.remove("pdf-exporting");
   }
 
   pdf.save(getExportFilename(format));
@@ -1948,10 +1991,6 @@ function App() {
             </p>
           </div>
           <button className="button secondary" onClick={() => setIsAgentOpen(true)} type="button">Ask Rayfin Agent</button>
-        </div>
-        <div className="ai-module-tabs">
-          <span className="tab active">All ({aiWidgets.length})</span>
-          <span className="tab">Charts ({aiWidgets.length})</span>
         </div>
         <div className="ai-module-actions">
           <p>Want to add more modules? Chat with the AI to create more dynamic sustainability charts.</p>
