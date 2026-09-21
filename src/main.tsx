@@ -1,6 +1,6 @@
 import * as atlas from "azure-maps-control";
 import "azure-maps-control/dist/atlas.min.css";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
@@ -47,6 +47,22 @@ type Indicator = {
   favourable: boolean;
   footnote: string;
   series: number[];
+};
+
+type KpiMovementItem = {
+  id: string;
+  title: string;
+  protocol: string;
+  latest: string;
+  unit: string;
+  changePct: number;
+  favourable: boolean;
+  targetStatus: "On track" | "Watch" | "Off track";
+  targetTone: "good" | "watch" | "bad";
+  target: string;
+  quality: string;
+  commentary: string;
+  series: Array<{ year: string; value: number }>;
 };
 
 const metrics = {
@@ -135,11 +151,11 @@ const emissionsByRegionScope: Record<CountryFilter, Record<"FY2024" | "FY2025", 
 };
 
 const sustainabilityTrend = [
-  { year: "FY2021", emissions: 52800, scope1: 18200, scope2: 14200, scope3: 20400, renewableEnergy: 41, score: 62, intensity: 64, energyGWh: 92.1, fleetEv: 6, waterWithdrawal000m3: 120.0, wasteDivertedPct: 70.6 },
-  { year: "FY2022", emissions: 50520, scope1: 17100, scope2: 13150, scope3: 20270, renewableEnergy: 44, score: 66, intensity: 58, energyGWh: 90.2, fleetEv: 11, waterWithdrawal000m3: 116.0, wasteDivertedPct: 73.4 },
-  { year: "FY2023", emissions: 48200, scope1: 15800, scope2: 12100, scope3: 20300, renewableEnergy: 49, score: 70, intensity: 53, energyGWh: 88.9, fleetEv: 17, waterWithdrawal000m3: 112.5, wasteDivertedPct: 76.1 },
-  { year: "FY2024", emissions: 56000, scope1: 13800, scope2: 10800, scope3: 31400, renewableEnergy: 46.3, score: 70.3, intensity: 51, energyGWh: 94, fleetEv: 22, waterWithdrawal000m3: 110.0, wasteDivertedPct: 78.5 },
-  { year: "FY2025", emissions: 45854, scope1: 11299, scope2: 8842, scope3: 25713, renewableEnergy: 69.3, score: 83, intensity: 44.8, energyGWh: 88.36, fleetEv: 29, waterWithdrawal000m3: 103.0, wasteDivertedPct: 82.0 },
+  { year: "FY2021", emissions: 52800, scope1: 18200, scope2: 14200, scope3: 20400, renewableEnergy: 41, score: 62, intensity: 64, energyGWh: 92.1, fleetEv: 6, waterWithdrawal000m3: 120.0, wasteDivertedPct: 70.6, itAssetsReusedPct: 90 },
+  { year: "FY2022", emissions: 50520, scope1: 17100, scope2: 13150, scope3: 20270, renewableEnergy: 44, score: 66, intensity: 58, energyGWh: 90.2, fleetEv: 11, waterWithdrawal000m3: 116.0, wasteDivertedPct: 73.4, itAssetsReusedPct: 91 },
+  { year: "FY2023", emissions: 48200, scope1: 15800, scope2: 12100, scope3: 20300, renewableEnergy: 49, score: 70, intensity: 53, energyGWh: 88.9, fleetEv: 17, waterWithdrawal000m3: 112.5, wasteDivertedPct: 76.1, itAssetsReusedPct: 92 },
+  { year: "FY2024", emissions: 56000, scope1: 13800, scope2: 10800, scope3: 31400, renewableEnergy: 46.3, score: 70.3, intensity: 51, energyGWh: 94, fleetEv: 22, waterWithdrawal000m3: 110.0, wasteDivertedPct: 78.5, itAssetsReusedPct: 93 },
+  { year: "FY2025", emissions: 45854, scope1: 11299, scope2: 8842, scope3: 25713, renewableEnergy: 69.3, score: 83, intensity: 44.8, energyGWh: 88.36, fleetEv: 29, waterWithdrawal000m3: 103.0, wasteDivertedPct: 82.0, itAssetsReusedPct: 95 },
 ];
 
 const scopeTrend = sustainabilityTrend.map(({ year, scope1, scope2, scope3 }) => ({ year, scope1, scope2, scope3 }));
@@ -562,6 +578,181 @@ function getExecutiveNarrative(regions: CountryFilter[], scopes: EmissionsScope[
     strongestCountry: sortedCountries[0],
     weakestCountry: sortedCountries[sortedCountries.length - 1],
   };
+}
+
+function formatMovementValue(value: number, unit: string) {
+  if (unit === "%" || unit === "% BEV") return value.toFixed(0);
+  if (unit === "tCO2e / £m revenue" || unit === "GWh") return value.toFixed(1);
+  return formatNumber(Math.round(value));
+}
+
+function createKpiMovementItem(
+  config: Omit<KpiMovementItem, "latest" | "changePct" | "favourable" | "series"> & {
+    lowerIsBetter: boolean;
+    values: Array<{ year: string; value: number }>;
+  },
+  fromYear: number,
+  toYear: number,
+): KpiMovementItem {
+  const series = config.values.filter((point) => {
+    const year = Number(point.year.replace("FY", ""));
+    return year >= fromYear && year <= toYear;
+  });
+  const first = series[0]?.value ?? 0;
+  const latest = series[series.length - 1]?.value ?? 0;
+  const changePct = getPctChange(first, latest);
+  const favourable = config.lowerIsBetter ? latest < first : latest > first;
+
+  return {
+    ...config,
+    latest: formatMovementValue(latest, config.unit),
+    changePct,
+    favourable,
+    series,
+  };
+}
+
+function getKpiMovementItems(regions: CountryFilter[], scopes: EmissionsScope[], fromYear: number, toYear: number): KpiMovementItem[] {
+  const selectedRows = getSelectedRegionRows(regions);
+  const totalFactor = selectedRows.reduce((sum, row) => sum + row.fy2024, 0) / metrics.priorYearEmissions;
+  const trend = getRegionalSustainabilityTrend(regions, 2021, 2025);
+  const emissionsSeries = sustainabilityTrend.map((point) => ({
+    year: point.year,
+    value: getRegionalScopesValue(point.year, regions, scopes),
+  }));
+  const allItems = [
+    createKpiMovementItem({
+      id: "total-emissions",
+      title: "Total emissions",
+      protocol: "GHG Protocol · ESRS E1-6",
+      unit: "tCO2e",
+      lowerIsBetter: true,
+      targetStatus: "Off track",
+      targetTone: "bad",
+      target: "-42% vs 2021 by 2030",
+      quality: "Assured (S1/2) · Estimated (S3)",
+      commentary: "Reductions are concentrated in Scope 1 and 2; Scope 3 momentum depends on supplier engagement and product use-phase efficiency.",
+      values: emissionsSeries,
+    }, fromYear, toYear),
+    ...emissionsScopes
+      .filter((scope) => scopes.includes(scope))
+      .map((scope) => {
+        const status = scope === "Scope 1" ? "Watch" : scope === "Scope 2" ? "Off track" : "On track";
+        return createKpiMovementItem({
+          id: scope.toLowerCase().replace(" ", "-"),
+          title: scope === "Scope 1" ? "Scope 1 — direct" : scope === "Scope 2" ? "Scope 2 — electricity" : "Scope 3 — value chain",
+          protocol: scope === "Scope 3" ? "GHG Protocol · ESRS E1-6" : "GHG Protocol · SECR",
+          unit: "tCO2e",
+          lowerIsBetter: true,
+          targetStatus: status,
+          targetTone: status === "On track" ? "good" : status === "Watch" ? "watch" : "bad",
+          target: scope === "Scope 1" ? "-50% by 2030" : scope === "Scope 2" ? "100% renewable by 2028" : "-25% by 2030",
+          quality: scope === "Scope 1" ? "Metered · 99% coverage" : scope === "Scope 2" ? "Invoiced · dual reporting" : "58% supplier-specific",
+          commentary: scope === "Scope 1"
+            ? "Fleet BEV adoption and boiler replacement at consolidated sites are the main drivers."
+            : scope === "Scope 2"
+              ? "Location-based figures track national grid factors; the market-based view reflects PPA and REGO/GoO procurement."
+              : "Cat 1 purchased goods and Cat 11 use of sold products account for approximately two-thirds of Scope 3.",
+          values: sustainabilityTrend.map((point) => ({
+            year: point.year,
+            value: getRegionalScopeValue(point.year, regions, scope),
+          })),
+        }, fromYear, toYear);
+      }),
+    createKpiMovementItem({
+      id: "carbon-intensity",
+      title: "Carbon intensity",
+      protocol: "SECR · ESRS E1-6",
+      unit: "tCO2e / £m revenue",
+      lowerIsBetter: true,
+      targetStatus: "On track",
+      targetTone: "good",
+      target: "≤50 tCO2e / £m by 2025",
+      quality: "Derived measure",
+      commentary: "Carbon intensity is improving as revenue growth decouples from emissions.",
+      values: sustainabilityTrend.map((point) => ({ year: point.year, value: point.intensity * (regions.length === countries.length ? 1 : 0.96) })),
+    }, fromYear, toYear),
+    createKpiMovementItem({
+      id: "renewable-electricity",
+      title: "Renewable electricity",
+      protocol: "RE100 · ESRS E1-5",
+      unit: "%",
+      lowerIsBetter: false,
+      targetStatus: "Off track",
+      targetTone: "bad",
+      target: "90% renewable by 2028",
+      quality: "REGO / GoO certificates",
+      commentary: "Renewable electricity is rising, but remaining German and French coverage gaps require procurement decisions.",
+      values: trend.map((point) => ({ year: point.year, value: point.renewableEnergy })),
+    }, fromYear, toYear),
+    createKpiMovementItem({
+      id: "energy-consumption",
+      title: "Energy consumption",
+      protocol: "SECR · ESRS E1-5",
+      unit: "GWh",
+      lowerIsBetter: true,
+      targetStatus: "On track",
+      targetTone: "good",
+      target: "-10% vs 2021 by 2025",
+      quality: "Metered",
+      commentary: "Efficiency actions are reducing consumption while renewable procurement improves Scope 2 outcomes.",
+      values: sustainabilityTrend.map((point) => ({ year: point.year, value: point.energyGWh * totalFactor })),
+    }, fromYear, toYear),
+    createKpiMovementItem({
+      id: "fleet-electrification",
+      title: "Fleet electrification",
+      protocol: "Internal · EV100",
+      unit: "% BEV",
+      lowerIsBetter: false,
+      targetStatus: "Off track",
+      targetTone: "bad",
+      target: "60% BEV by 2027",
+      quality: "Fleet register",
+      commentary: "Fleet transition is accelerating, but reaching the 2027 milestone needs further vehicle replacement decisions.",
+      values: sustainabilityTrend.map((point) => ({ year: point.year, value: Math.min(100, point.fleetEv + (regions.length === countries.length ? 0 : 2)) })),
+    }, fromYear, toYear),
+    createKpiMovementItem({
+      id: "water-withdrawal",
+      title: "Water withdrawal",
+      protocol: "ESRS E3",
+      unit: "000 m³",
+      lowerIsBetter: true,
+      targetStatus: "On track",
+      targetTone: "good",
+      target: "-12% vs 2021 by 2025",
+      quality: "Invoiced",
+      commentary: "Facilities optimisation and consolidated site rationalisation are reducing water withdrawal.",
+      values: sustainabilityTrend.map((point) => ({ year: point.year, value: point.waterWithdrawal000m3 * (regions.length === countries.length ? 1 : 0.94) })),
+    }, fromYear, toYear),
+    createKpiMovementItem({
+      id: "waste-diverted",
+      title: "Waste diverted from landfill",
+      protocol: "ESRS E5",
+      unit: "%",
+      lowerIsBetter: false,
+      targetStatus: "On track",
+      targetTone: "good",
+      target: "80% diverted by 2025",
+      quality: "Contractor returns",
+      commentary: "Waste diversion has crossed the target threshold and remains suitable for customer-facing reporting.",
+      values: sustainabilityTrend.map((point) => ({ year: point.year, value: Math.min(100, point.wasteDivertedPct + (regions.length === countries.length ? 0 : 1.5)) })),
+    }, fromYear, toYear),
+    createKpiMovementItem({
+      id: "it-assets-reused",
+      title: "IT assets reused / recycled",
+      protocol: "ESRS E5 · WEEE",
+      unit: "%",
+      lowerIsBetter: false,
+      targetStatus: "On track",
+      targetTone: "good",
+      target: "95% reused or recycled by 2025",
+      quality: "Asset lifecycle records",
+      commentary: "Circularity performance is strong and provides a credible customer-facing proof point for IT lifecycle services.",
+      values: sustainabilityTrend.map((point) => ({ year: point.year, value: point.itAssetsReusedPct })),
+    }, fromYear, toYear),
+  ];
+
+  return allItems;
 }
 
 function answerReportQuestion(question: string, selectedRegions: CountryFilter[]) {
@@ -990,6 +1181,7 @@ function App() {
   const [activeSection, setActiveSection] = useState<CommentarySection>("Executive Summary");
   const [selectedRegions, setSelectedRegions] = useState<CountryFilter[]>(countries);
   const [selectedScopes, setSelectedScopes] = useState<EmissionsScope[]>(emissionsScopes);
+  const [expandedKpis, setExpandedKpis] = useState<string[]>([]);
   const [yearFrom, setYearFrom] = useState(2021);
   const [yearTo, setYearTo] = useState(2025);
   const [theme, setTheme] = useState<ThemeMode>(() => {
@@ -1024,12 +1216,8 @@ function App() {
   const filteredSustainabilityTrend = getRegionalSustainabilityTrend(selectedRegions, yearFrom, yearTo);
   const scopeMix = getScopeMix(selectedRegions, yearTo);
   const indicators = getIndicators(selectedRegions, selectedScopes, yearFrom, yearTo);
+  const kpiMovementItems = getKpiMovementItems(selectedRegions, selectedScopes, yearFrom, yearTo);
   const executiveNarrative = getExecutiveNarrative(selectedRegions, selectedScopes, yearFrom, yearTo);
-  const regionRows = getSelectedRegionRows(selectedRegions);
-  const scopeTotal = useMemo(
-    () => emissionsByScope.reduce((sum, item) => sum + item.tonnes, 0),
-    [],
-  );
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -1080,6 +1268,20 @@ function App() {
     setSelectedScopes(emissionsScopes);
     setYearFrom(2021);
     setYearTo(2025);
+  }
+
+  function expandAllKpis() {
+    setExpandedKpis(kpiMovementItems.map((item) => item.id));
+  }
+
+  function collapseAllKpis() {
+    setExpandedKpis([]);
+  }
+
+  function toggleKpiMovement(id: string) {
+    setExpandedKpis((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+    );
   }
 
   function toggleRegion(region: RegionFilter) {
@@ -1203,7 +1405,7 @@ function App() {
             <span aria-hidden="true">{theme === "light" ? "☀" : "☾"}</span>
             Theme: {theme === "light" ? "Light" : "Dark"}
           </button>
-          <a href="#report-preview">
+          <a href="#kpi-movement">
             <svg className="topbar-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M6 3h9l3 3v15H6z" />
               <path d="M15 3v4h4" />
@@ -1232,7 +1434,7 @@ function App() {
             customer-ready Rayfin report with regional insight, AI-assisted commentary and PDF publication.
           </p>
           <div className="hero-actions">
-            <a className="button primary" href="#report-preview">View report preview</a>
+            <a className="button primary" href="#kpi-movement">View KPI movement</a>
             <button className="button secondary" onClick={() => setIsAgentOpen(true)} type="button">Ask Data Agent</button>
             <a className="button secondary" href="#writeback">Edit commentary</a>
           </div>
@@ -1510,6 +1712,24 @@ function App() {
         </div>
       </section>
 
+      <section className="panel kpi-movement-panel" id="kpi-movement">
+        <div className="section-heading">
+          <div>
+            <h2>KPI movement over time</h2>
+            <p className="section-description">Each indicator in its own collapsible card — expand for the year-by-year series, target status and commentary.</p>
+          </div>
+          <div className="movement-actions">
+            <button className="button secondary" onClick={expandAllKpis} type="button">Expand all</button>
+            <button className="button secondary" onClick={collapseAllKpis} type="button">Collapse all</button>
+          </div>
+        </div>
+        <KpiMovementTable
+          expandedIds={expandedKpis}
+          items={kpiMovementItems}
+          onToggle={toggleKpiMovement}
+        />
+      </section>
+
       <section className="panel ai-module export-hidden" id="ai-module">
         <div className="ai-module-hero">
           <div className="ai-module-icon" aria-hidden="true">✦</div>
@@ -1547,47 +1767,6 @@ function App() {
             <p>Try asking: "show me a chart of emissions by country" or "create a Scope 3 breakdown chart".</p>
           </div>
         )}
-      </section>
-
-      <section className="panel" id="report-preview">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">Rayfin document preview</p>
-            <h2>Brochure-style report page</h2>
-          </div>
-          <span className="pill">Current: secure PDF generation</span>
-        </div>
-        <div className="report-page">
-          <header className="report-header">
-            <div>
-              <ComputacenterLogo compact />
-              <h3>{metrics.customer}</h3>
-            </div>
-            <div className="report-period">{metrics.period}</div>
-          </header>
-          <article>
-            <h4>Executive Summary</h4>
-            <p>{commentary["Executive Summary"]}</p>
-          </article>
-          <div className="report-columns">
-            <ChartCard title="Emissions by region" items={regionRows.map((row) => ({
-              label: row.region,
-              value: row.fy2025,
-              max: row.fy2024,
-              suffix: " tCO2e",
-            }))} />
-            <ChartCard title="Scope Analysis - All markets" items={emissionsByScope.map((row) => ({
-              label: row.scope,
-              value: row.tonnes,
-              max: scopeTotal,
-              suffix: " tCO2e",
-            }))} />
-          </div>
-          <article className="recommendations-block">
-            <h4>Recommendations</h4>
-            <p>{commentary.Recommendations}</p>
-          </article>
-        </div>
       </section>
 
       <section className="panel export-hidden" id="writeback">
@@ -1811,6 +1990,128 @@ function FabricMap({
   }, [onToggleRegion, selectedRegions]);
 
   return <div className="fabric-map-canvas" ref={mapContainerRef} />;
+}
+
+function KpiMovementTable({
+  expandedIds,
+  items,
+  onToggle,
+}: {
+  expandedIds: string[];
+  items: KpiMovementItem[];
+  onToggle: (id: string) => void;
+}) {
+  return (
+    <div className="movement-table" role="table" aria-label="KPI movement over time">
+      <div className="movement-row movement-head" role="row">
+        <span>Indicator</span>
+        <span>Latest</span>
+        <span>Change over period</span>
+        <span>Target status</span>
+        <span aria-hidden="true" />
+      </div>
+      {items.map((item) => {
+        const isExpanded = expandedIds.includes(item.id);
+        return (
+          <article className={isExpanded ? "movement-item expanded" : "movement-item"} key={item.id}>
+            <button className="movement-row movement-trigger" onClick={() => onToggle(item.id)} type="button" aria-expanded={isExpanded}>
+              <span className="movement-indicator">
+                <strong>{item.title}</strong>
+                <em>{item.protocol}</em>
+              </span>
+              <span className="movement-latest">
+                <strong>{item.latest}</strong>
+                <small>{item.unit}</small>
+              </span>
+              <span className={item.favourable ? "movement-change favourable" : "movement-change adverse"}>
+                {item.changePct >= 0 ? "▲" : "▼"} {formatPct(item.changePct)}
+              </span>
+              <span className={`target-status ${item.targetTone}`}>
+                <i /> {item.targetStatus}
+              </span>
+              <span className="movement-chevron">{isExpanded ? "⌃" : "⌄"}</span>
+            </button>
+            {isExpanded ? <KpiMovementDetail item={item} /> : null}
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+function KpiMovementDetail({ item }: { item: KpiMovementItem }) {
+  return (
+    <div className="movement-detail">
+      <KpiMovementChart item={item} />
+      <div className="movement-context">
+        <p><strong>Target:</strong> {item.target}</p>
+        <p><strong>Data quality:</strong> {item.quality}</p>
+        <p>{item.commentary}</p>
+        <table className="movement-series-table">
+          <thead>
+            <tr>
+              <th>Year</th>
+              <th>{item.unit}</th>
+              <th>YoY</th>
+            </tr>
+          </thead>
+          <tbody>
+            {item.series.map((point, index) => {
+              const previous = item.series[index - 1];
+              const yoy = previous ? getPctChange(previous.value, point.value) : null;
+              return (
+                <tr key={point.year}>
+                  <td>{formatYearLabel(point.year)}</td>
+                  <td>{formatMovementValue(point.value, item.unit)}</td>
+                  <td>{yoy === null ? "—" : formatPct(yoy)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function KpiMovementChart({ item }: { item: KpiMovementItem }) {
+  const width = 720;
+  const height = 220;
+  const paddingX = 52;
+  const paddingTop = 24;
+  const paddingBottom = 36;
+  const values = item.series.map((point) => point.value);
+  const min = Math.min(...values) * 0.86;
+  const max = Math.max(...values) * 1.08;
+  const range = max - min || 1;
+  const x = (index: number) => paddingX + (index * (width - paddingX * 2)) / Math.max(1, item.series.length - 1);
+  const y = (value: number) => height - paddingBottom - ((value - min) / range) * (height - paddingTop - paddingBottom);
+  const d = item.series.map((point, index) => `${index === 0 ? "M" : "L"} ${x(index)} ${y(point.value)}`).join(" ");
+  const area = `${d} L ${x(item.series.length - 1)} ${height - paddingBottom} L ${paddingX} ${height - paddingBottom} Z`;
+
+  return (
+    <svg className={item.favourable ? "movement-chart favourable" : "movement-chart adverse"} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${item.title} movement chart`}>
+      {[0, 1, 2].map((line) => (
+        <line
+          className="chart-grid-line"
+          key={line}
+          x1={paddingX}
+          x2={width - paddingX}
+          y1={paddingTop + line * 58}
+          y2={paddingTop + line * 58}
+        />
+      ))}
+      <path className="movement-chart-area" d={area} />
+      <path className="movement-chart-line" d={d} />
+      {item.series.map((point, index) => (
+        <g key={point.year}>
+          <circle className="movement-chart-point" cx={x(index)} cy={y(point.value)} r="6" />
+          <text className="movement-chart-value" x={x(index)} y={y(point.value) - 12} textAnchor="middle">{formatMovementValue(point.value, item.unit)}</text>
+          <text className="chart-label" x={x(index)} y={height - 8} textAnchor="middle">{formatYearLabel(point.year)}</text>
+        </g>
+      ))}
+    </svg>
+  );
 }
 
 function IndicatorCard({ indicator }: { indicator: Indicator }) {

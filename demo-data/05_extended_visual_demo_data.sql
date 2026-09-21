@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS SustainabilityTrend_FY2021_FY2025
     EnergyConsumptionGWh FLOAT,
     FleetElectrificationPct FLOAT,
     WaterWithdrawal000m3 FLOAT,
-    WasteDivertedFromLandfillPct FLOAT
+    WasteDivertedFromLandfillPct FLOAT,
+    ITAssetsReusedRecycledPct FLOAT
 );
 
 CREATE TABLE IF NOT EXISTS Scope3CategoryBreakdown_FY2025

@@ -1058,6 +1058,235 @@ label {
   background: var(--cp-surface-soft);
 }
 
+.kpi-movement-panel {
+  scroll-margin-top: 132px;
+}
+
+.movement-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.movement-actions .button {
+  padding: 8px 12px;
+  font-size: 13px;
+}
+
+.movement-table {
+  overflow: hidden;
+  border: 1px solid var(--cp-border);
+  border-radius: 18px;
+  background: var(--cp-surface);
+}
+
+.movement-row {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.4fr) minmax(140px, 1fr) minmax(170px, 1fr) minmax(150px, 1fr) 44px;
+  gap: 16px;
+  align-items: center;
+  width: 100%;
+  padding: 14px 18px;
+}
+
+.movement-head {
+  color: var(--cp-text-soft);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.movement-item {
+  border-top: 1px solid var(--cp-border);
+}
+
+.movement-trigger {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.movement-trigger:hover {
+  background: var(--cp-surface-soft);
+}
+
+.movement-indicator,
+.movement-latest {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.movement-indicator {
+  flex-wrap: wrap;
+}
+
+.movement-indicator strong,
+.movement-latest strong {
+  color: var(--cp-text);
+  font-weight: 900;
+}
+
+.movement-indicator em {
+  border: 1px solid var(--cp-border);
+  border-radius: 999px;
+  padding: 3px 8px;
+  background: var(--cp-surface-soft);
+  color: var(--cp-text-soft);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.movement-latest small {
+  color: var(--cp-text-muted);
+  font-weight: 700;
+}
+
+.movement-change {
+  justify-self: start;
+  border-radius: 7px;
+  padding: 2px 7px;
+  font-weight: 900;
+}
+
+.movement-change.favourable {
+  background: var(--kpi-positive-bg);
+  color: var(--kpi-positive);
+}
+
+.movement-change.adverse {
+  background: var(--kpi-negative-bg);
+  color: var(--kpi-negative);
+}
+
+.target-status {
+  justify-self: start;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.target-status i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.target-status.good {
+  background: var(--kpi-positive-bg);
+  color: var(--kpi-positive);
+}
+
+.target-status.watch {
+  background: rgba(242, 169, 0, 0.18);
+  color: var(--cp-warning);
+}
+
+.target-status.bad {
+  background: var(--kpi-negative-bg);
+  color: var(--kpi-negative);
+}
+
+.movement-chevron {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  justify-self: end;
+  border-radius: 8px;
+  background: var(--cp-surface-soft);
+  color: var(--cp-text-muted);
+  font-weight: 900;
+}
+
+.movement-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+  gap: 22px;
+  padding: 8px 18px 24px;
+}
+
+.movement-chart {
+  width: 100%;
+  min-height: 240px;
+}
+
+.movement-chart-area {
+  fill: var(--kpi-positive-bg);
+}
+
+.movement-chart-line {
+  fill: none;
+  stroke: var(--kpi-positive);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 6;
+}
+
+.movement-chart.adverse .movement-chart-area {
+  fill: var(--kpi-negative-bg);
+}
+
+.movement-chart.adverse .movement-chart-line {
+  stroke: var(--kpi-negative);
+}
+
+.movement-chart-point {
+  fill: var(--cp-surface);
+  stroke: var(--kpi-positive);
+  stroke-width: 5;
+}
+
+.movement-chart.adverse .movement-chart-point {
+  stroke: var(--kpi-negative);
+}
+
+.movement-chart-value {
+  fill: var(--cp-text-muted);
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.movement-context p {
+  margin: 0 0 10px;
+  color: var(--cp-text-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.movement-context strong {
+  color: var(--cp-text);
+}
+
+.movement-series-table {
+  width: 100%;
+  margin-top: 16px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.movement-series-table th,
+.movement-series-table td {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--cp-border);
+  color: var(--cp-text-muted);
+  text-align: right;
+}
+
+.movement-series-table th:first-child,
+.movement-series-table td:first-child {
+  text-align: left;
+}
+
 .executive-narrative-panel {
   margin-bottom: 24px;
   scroll-margin-top: 132px;

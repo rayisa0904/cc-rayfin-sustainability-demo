@@ -2,6 +2,15 @@
 
 This document records source-controlled changes for the Computacenter Rayfin/Fabric sustainability demo app.
 
+## 2026-09-21 - KPI movement over time
+
+### What changed
+
+- Removed the Rayfin document preview block.
+- Added a KPI Movement over Time section below Performance Insights with expandable indicator rows, year-by-year charts, target status, data quality, commentary, and YoY tables.
+- Added Expand all and Collapse all controls for the KPI movement rows.
+- Added IT Assets Reused / Recycled to the consolidated `SustainabilityTrend_FY2021_FY2025.csv` dataset and OneLake file.
+
 ## 2026-09-21 - Narrative panel and filter reset
 
 ### What changed
