@@ -1645,12 +1645,12 @@ function App() {
               </div>
             ) : (
               <>
-                <p className="narrative-lead">{displayedNarrative.lead}</p>
-                <p><strong>Where the reduction came from.</strong> {displayedNarrative.drivers}</p>
-                <p><strong>Country view.</strong> {displayedNarrative.countryView}</p>
+                <p className="narrative-lead"><HighlightedNarrativeText text={displayedNarrative.lead} /></p>
+                <p><strong>Where the reduction came from.</strong> <HighlightedNarrativeText text={displayedNarrative.drivers} /></p>
+                <p><strong>Country view.</strong> <HighlightedNarrativeText text={displayedNarrative.countryView} /></p>
                 <ul>
-                  <li><strong>Outlook:</strong> {displayedNarrative.outlook}</li>
-                  <li><strong>Disclosure readiness:</strong> {displayedNarrative.disclosure}</li>
+                  <li><strong>Outlook:</strong> <HighlightedNarrativeText text={displayedNarrative.outlook} /></li>
+                  <li><strong>Disclosure readiness:</strong> <HighlightedNarrativeText text={displayedNarrative.disclosure} /></li>
                 </ul>
               </>
             )}
@@ -2163,6 +2163,25 @@ function AgentPanel({
         </div>
       </aside>
     </div>
+  );
+}
+
+function HighlightedNarrativeText({ text }: { text: string }) {
+  const highlightPattern = /(ahead of|behind|[+-]?\d[\d,]*(?:\.\d+)?\s*tCO2e(?:\s+per\s+£m\s+revenue)?|[+-]?\d[\d,]*(?:\.\d+)?\s*tCO₂e(?:\s+per\s+£m\s+revenue)?|[+-]?\d[\d,]*(?:\.\d+)?%)/gi;
+  const parts = text.split(highlightPattern).filter(Boolean);
+
+  return (
+    <>
+      {parts.map((part, index) => {
+        if (!highlightPattern.test(part)) {
+          highlightPattern.lastIndex = 0;
+          return <React.Fragment key={`${part}-${index}`}>{part}</React.Fragment>;
+        }
+        highlightPattern.lastIndex = 0;
+        const tone = part.toLowerCase() === "behind" ? "bad" : "good";
+        return <span className={`narrative-metric ${tone}`} key={`${part}-${index}`}>{part}</span>;
+      })}
+    </>
   );
 }
 

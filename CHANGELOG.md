@@ -9,6 +9,7 @@ This document records source-controlled changes for the Computacenter Rayfin/Fab
 - Changed the top header link from Report to Executive narrative and linked it directly to the Executive Narrative panel.
 - Added Amend narrative and Save narrative controls below the Executive Narrative cards.
 - Made both narrative cards editable in Amend mode, including the main commentary and board decision text.
+- Preserved read-mode highlights for key percentages, tCO2e values, and ahead/behind status after narrative edits are saved.
 
 ## 2026-09-21 - Data lineage and assurance panel
 
