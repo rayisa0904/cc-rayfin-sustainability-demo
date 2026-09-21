@@ -23,4 +23,3 @@ CREATE TABLE IF NOT EXISTS Scope3CategoryBreakdown_FY2025
     Category VARCHAR(100),
     EmissionsTonnesCO2e FLOAT
 );
-
