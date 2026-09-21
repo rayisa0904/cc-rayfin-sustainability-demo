@@ -1182,6 +1182,12 @@ function App() {
   const [selectedRegions, setSelectedRegions] = useState<CountryFilter[]>(countries);
   const [selectedScopes, setSelectedScopes] = useState<EmissionsScope[]>(emissionsScopes);
   const [expandedKpis, setExpandedKpis] = useState<string[]>([]);
+  const [scenarioLevers, setScenarioLevers] = useState({
+    renewableElectricity: 60,
+    fleetElectrification: 29,
+    supplierEngagement: 50,
+    deviceLifecycle: 4.0,
+  });
   const [yearFrom, setYearFrom] = useState(2021);
   const [yearTo, setYearTo] = useState(2025);
   const [theme, setTheme] = useState<ThemeMode>(() => {
@@ -1218,6 +1224,17 @@ function App() {
   const indicators = getIndicators(selectedRegions, selectedScopes, yearFrom, yearTo);
   const kpiMovementItems = getKpiMovementItems(selectedRegions, selectedScopes, yearFrom, yearTo);
   const executiveNarrative = getExecutiveNarrative(selectedRegions, selectedScopes, yearFrom, yearTo);
+  const scenarioBase = getRegionalScopesValue(`FY${yearTo}`, selectedRegions, selectedScopes);
+  const scenarioBaseline = getRegionalScopesValue(`FY${yearFrom}`, selectedRegions, selectedScopes);
+  const scenarioTarget = scenarioBaseline * 0.58;
+  const scenarioReductionFactor =
+    (scenarioLevers.renewableElectricity - 60) * 0.0012 +
+    (scenarioLevers.fleetElectrification - 29) * 0.001 +
+    (scenarioLevers.supplierEngagement - 50) * 0.0016 +
+    (scenarioLevers.deviceLifecycle - 4) * 0.018;
+  const scenarioProjected = Math.max(0, Math.round(scenarioBase * (1 - scenarioReductionFactor)));
+  const scenarioVsCurrent = getPctChange(scenarioBase, scenarioProjected);
+  const scenarioVsTarget = getPctChange(scenarioTarget, scenarioProjected);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -1728,6 +1745,80 @@ function App() {
           items={kpiMovementItems}
           onToggle={toggleKpiMovement}
         />
+        <div className="movement-lower-grid">
+          <article className="movement-side-card">
+            <div className="side-card-heading">
+              <div>
+                <h3>Scope 3 by category</h3>
+                <p>GHG Protocol categories · {yearTo} · tCO2e</p>
+              </div>
+              <span className="live-pill">Largest lever</span>
+            </div>
+            <Scope3CategoryCard />
+          </article>
+          <article className="movement-side-card scenario-card">
+            <div className="side-card-heading">
+              <div>
+                <h3>Scenario explorer</h3>
+                <p>Move the levers to re-project the {yearTo} footprint (concept — simple linear model)</p>
+              </div>
+              <span className="scenario-pill">What-if</span>
+            </div>
+            <div className="scenario-controls">
+              <ScenarioSlider
+                label="Renewable electricity"
+                description="Share of purchased electricity under PPA / REGO"
+                max={100}
+                min={30}
+                suffix="%"
+                value={scenarioLevers.renewableElectricity}
+                onChange={(value) => setScenarioLevers((current) => ({ ...current, renewableElectricity: value }))}
+              />
+              <ScenarioSlider
+                label="Fleet electrification"
+                description="Share of company vehicles that are BEV"
+                max={80}
+                min={0}
+                suffix="%"
+                value={scenarioLevers.fleetElectrification}
+                onChange={(value) => setScenarioLevers((current) => ({ ...current, fleetElectrification: value }))}
+              />
+              <ScenarioSlider
+                label="Supplier engagement"
+                description="Spend with suppliers holding validated SBTs"
+                max={100}
+                min={10}
+                suffix="%"
+                value={scenarioLevers.supplierEngagement}
+                onChange={(value) => setScenarioLevers((current) => ({ ...current, supplierEngagement: value }))}
+              />
+              <ScenarioSlider
+                label="Device lifecycle extension"
+                description="Average refresh cycle for resold hardware, years"
+                max={6}
+                min={2}
+                step={0.1}
+                suffix="y"
+                value={scenarioLevers.deviceLifecycle}
+                onChange={(value) => setScenarioLevers((current) => ({ ...current, deviceLifecycle: value }))}
+              />
+            </div>
+            <div className="scenario-results">
+              <div>
+                <strong>{formatNumber(scenarioProjected)}</strong>
+                <span>Projected tCO₂e ({yearTo} basis)</span>
+              </div>
+              <div>
+                <strong className={scenarioVsCurrent <= 0 ? "good" : "bad"}>{formatPct(scenarioVsCurrent)}</strong>
+                <span>vs current {yearTo}</span>
+              </div>
+              <div>
+                <strong className={scenarioVsTarget <= 0 ? "good" : "watch"}>{formatPct(scenarioVsTarget)}</strong>
+                <span>vs {yearFrom} baseline · target −42%</span>
+              </div>
+            </div>
+          </article>
+        </div>
       </section>
 
       <section className="panel ai-module export-hidden" id="ai-module">
@@ -2111,6 +2202,64 @@ function KpiMovementChart({ item }: { item: KpiMovementItem }) {
         </g>
       ))}
     </svg>
+  );
+}
+
+function Scope3CategoryCard() {
+  const max = Math.max(...scope3Categories.map((item) => item.tonnes));
+  const total = scope3Categories.reduce((sum, item) => sum + item.tonnes, 0);
+  const topTwo = scope3Categories.slice(0, 2).reduce((sum, item) => sum + item.tonnes, 0);
+  const categoryCodes = ["Cat 1", "Cat 11", "Cat 4", "Cat 6", "Cat 7"];
+
+  return (
+    <div className="scope3-category-list">
+      {scope3Categories.map((item, index) => (
+        <div className="scope3-category-row" key={item.category}>
+          <span><strong>{categoryCodes[index]}</strong> · {item.category}</span>
+          <div className="scope3-category-track"><i style={{ width: `${(item.tonnes / max) * 100}%` }} /></div>
+          <strong>{formatNumber(item.tonnes)}</strong>
+        </div>
+      ))}
+      <p>Total Scope 3: {formatNumber(total)} tCO2e · Cat 1 + Cat 11 = {Math.round((topTwo / total) * 100)}% of total</p>
+    </div>
+  );
+}
+
+function ScenarioSlider({
+  description,
+  label,
+  max,
+  min,
+  onChange,
+  step = 1,
+  suffix,
+  value,
+}: {
+  description: string;
+  label: string;
+  max: number;
+  min: number;
+  onChange: (value: number) => void;
+  step?: number;
+  suffix: string;
+  value: number;
+}) {
+  return (
+    <label className="scenario-control">
+      <span>
+        <strong>{label}</strong>
+        <small>{description}</small>
+      </span>
+      <input
+        max={max}
+        min={min}
+        onChange={(event) => onChange(Number(event.target.value))}
+        step={step}
+        type="range"
+        value={value}
+      />
+      <em>{Number.isInteger(value) ? value : value.toFixed(1)}{suffix}</em>
+    </label>
   );
 }
 

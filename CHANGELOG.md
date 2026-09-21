@@ -2,6 +2,14 @@
 
 This document records source-controlled changes for the Computacenter Rayfin/Fabric sustainability demo app.
 
+## 2026-09-21 - KPI scenario explorer
+
+### What changed
+
+- Added Scope 3 by Category and Scenario Explorer cards below the KPI movement table.
+- Added interactive scenario sliders for renewable electricity, fleet electrification, supplier engagement, and device lifecycle extension.
+- Made Projected tCO2e, vs current year, and vs 2021 baseline target metrics recalculate live as scenario sliders move.
+
 ## 2026-09-21 - KPI movement over time
 
 ### What changed
