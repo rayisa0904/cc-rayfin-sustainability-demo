@@ -1213,7 +1213,7 @@ function getExportPackage(format: ExportFormat) {
     "country-report": {
       orientation: "portrait",
       title: "Country report",
-      pages: [["#executive-narrative", "#scorecard"], ["#emissions-map", "#insights"]],
+      pages: [[".hero"], ["#executive-narrative", "#scorecard"], ["#emissions-map", "#insights"]],
     },
     "current-view": {
       orientation: "portrait",
@@ -1223,28 +1223,6 @@ function getExportPackage(format: ExportFormat) {
   };
 
   return packages[format];
-}
-
-function createExportCompositePage(sections: HTMLElement[], width: number) {
-  const page = document.createElement("div");
-  page.className = "export-composite-page";
-  page.style.position = "fixed";
-  page.style.left = "-10000px";
-  page.style.top = "0";
-  page.style.width = `${width}px`;
-  page.style.padding = "16px";
-  page.style.background = getComputedStyle(document.body).backgroundColor;
-  page.style.display = "grid";
-  page.style.gap = "18px";
-
-  sections.forEach((section) => {
-    const clone = section.cloneNode(true) as HTMLElement;
-    clone.classList.remove("export-hidden");
-    page.appendChild(clone);
-  });
-
-  document.body.appendChild(page);
-  return page;
 }
 
 async function downloadPdfFromRenderedApp(format: ExportFormat) {
@@ -1282,36 +1260,36 @@ async function downloadPdfFromRenderedApp(format: ExportFormat) {
     for (const pageSections of pages) {
       const hiddenSections = pageSections.filter((section) => section.classList.contains("export-hidden"));
       hiddenSections.forEach((section) => section.classList.remove("export-hidden"));
-      const exportElement = pageSections.length === 1
-        ? pageSections[0]
-        : createExportCompositePage(pageSections, app.clientWidth);
-
-      const canvas = await html2canvas(exportElement, {
-        backgroundColor: bodyBackground,
-        scale: 2,
-        useCORS: true,
-        windowWidth: document.documentElement.scrollWidth,
-        windowHeight: exportElement.scrollHeight,
-      });
-
-      if (pageSections.length > 1) {
-        exportElement.remove();
-      }
-      hiddenSections.forEach((section) => section.classList.add("export-hidden"));
 
       if (!isFirstPage) {
         pdf.addPage();
       }
 
-      const widthRatio = maxWidth / canvas.width;
-      const heightRatio = maxHeight / canvas.height;
-      const ratio = Math.min(widthRatio, heightRatio);
-      const imageWidth = canvas.width * ratio;
-      const imageHeight = canvas.height * ratio;
-      const x = margin + (maxWidth - imageWidth) / 2;
-      const y = margin + (maxHeight - imageHeight) / 2;
+      const canvases = [];
+      for (const section of pageSections) {
+        canvases.push(await html2canvas(section, {
+          backgroundColor: bodyBackground,
+          scale: 2,
+          useCORS: true,
+          windowWidth: document.documentElement.scrollWidth,
+          windowHeight: section.scrollHeight,
+        }));
+      }
+      hiddenSections.forEach((section) => section.classList.add("export-hidden"));
 
-      pdf.addImage(canvas.toDataURL("image/png"), "PNG", x, y, imageWidth, imageHeight);
+      const gap = pageSections.length > 1 ? 6 : 0;
+      const naturalHeights = canvases.map((canvas) => (canvas.height * maxWidth) / canvas.width);
+      const totalNaturalHeight = naturalHeights.reduce((sum, height) => sum + height, 0);
+      const pageScale = Math.min(1, (maxHeight - gap * (canvases.length - 1)) / totalNaturalHeight);
+      let y = margin + Math.max(0, (maxHeight - (totalNaturalHeight * pageScale + gap * (canvases.length - 1))) / 2);
+
+      canvases.forEach((canvas, index) => {
+        const imageWidth = maxWidth * pageScale;
+        const imageHeight = naturalHeights[index] * pageScale;
+        const x = margin + (maxWidth - imageWidth) / 2;
+        pdf.addImage(canvas.toDataURL("image/png"), "PNG", x, y, imageWidth, imageHeight);
+        y += imageHeight + gap;
+      });
       isFirstPage = false;
     }
   } finally {
