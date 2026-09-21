@@ -2,6 +2,14 @@
 
 This document records source-controlled changes for the Computacenter Rayfin/Fabric sustainability demo app.
 
+## 2026-09-21 - Export PDF format selector
+
+### What changed
+
+- Replaced the Commentary Write-back panel with an Export PDF action in the top header and hero actions.
+- Added an export modal with Board pack, Regulatory annex, Country report, and Current view package options.
+- Kept demo PDF generation as a browser download using the currently filtered page content.
+
 ## 2026-09-21 - Editable executive narrative
 
 ### What changed

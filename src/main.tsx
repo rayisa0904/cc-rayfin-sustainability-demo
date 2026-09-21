@@ -13,6 +13,7 @@ type CountryFilter = Exclude<RegionFilter, "All">;
 type ScopeFilter = "All" | "Scope 1" | "Scope 2" | "Scope 3";
 type EmissionsScope = Exclude<ScopeFilter, "All">;
 type ThemeMode = "light" | "dark";
+type ExportFormat = "board-pack" | "regulatory-annex" | "country-report" | "current-view";
 
 type AgentMessage = {
   id: string;
@@ -1165,7 +1166,39 @@ async function askFabricDataAgentViaProxy(question: string, selectedRegionLabel:
   return result.answer;
 }
 
-async function downloadPdfFromRenderedApp() {
+const exportFormats: Array<{
+  id: ExportFormat;
+  title: string;
+  description: string;
+}> = [
+  {
+    id: "board-pack",
+    title: "Board pack",
+    description: "Executive narrative, KPI scorecards, KPI movement and scenario views · A4 landscape concept",
+  },
+  {
+    id: "regulatory-annex",
+    title: "Regulatory annex",
+    description: "Full KPI tables, methodology, data-lineage and assurance notes · SECR / ESRS E1 layout",
+  },
+  {
+    id: "country-report",
+    title: "Country report",
+    description: "One customer-ready section for each selected country, with applied filters",
+  },
+  {
+    id: "current-view",
+    title: "Current view",
+    description: "Exactly what is on screen now, with current country, scope and period filters applied",
+  },
+];
+
+function getExportFilename(format: ExportFormat) {
+  const suffix = format.replaceAll("-", "_");
+  return `Sustainability_Green_Energy_Emissions_Report_NWMG_${suffix}_FY2025.pdf`;
+}
+
+async function downloadPdfFromRenderedApp(format: ExportFormat) {
   const element = document.querySelector(".app-shell") as HTMLElement | null;
   if (!element) {
     throw new Error("Unable to find the report app content to export.");
@@ -1210,11 +1243,10 @@ async function downloadPdfFromRenderedApp() {
     heightLeft -= pageContentHeight;
   }
 
-  pdf.save("Sustainability_Green_Energy_Emissions_Report_NWMG_FY2025.pdf");
+  pdf.save(getExportFilename(format));
 }
 
 function App() {
-  const [activeSection, setActiveSection] = useState<CommentarySection>("Executive Summary");
   const [selectedRegions, setSelectedRegions] = useState<CountryFilter[]>(countries);
   const [selectedScopes, setSelectedScopes] = useState<EmissionsScope[]>(emissionsScopes);
   const [expandedKpis, setExpandedKpis] = useState<string[]>([]);
@@ -1231,14 +1263,12 @@ function App() {
     return stored === "dark" || stored === "light" ? stored : "light";
   });
   const [isAgentOpen, setIsAgentOpen] = useState(false);
-  const [commentary, setCommentary] = useState<Record<CommentarySection, string>>(() => {
-    const stored = window.localStorage.getItem("rayfin-sustainability-commentary");
-    return stored ? JSON.parse(stored) : approvedCommentary;
-  });
   const [publicationState, setPublicationState] = useState("Draft generated from Fabric data");
   const [question, setQuestion] = useState("");
   const [isAgentThinking, setIsAgentThinking] = useState(false);
   const [isNarrativeEditing, setIsNarrativeEditing] = useState(false);
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [selectedExportFormat, setSelectedExportFormat] = useState<ExportFormat>("board-pack");
   const [savedNarrative, setSavedNarrative] = useState<NarrativeDraft | null>(null);
   const [narrativeDraft, setNarrativeDraft] = useState<NarrativeDraft | null>(null);
   const [aiWidgets, setAiWidgets] = useState<AiWidget[]>(() => {
@@ -1304,15 +1334,6 @@ function App() {
   function reloadWidgets() {
     const timestamp = formatWidgetTimestamp();
     saveWidgets(aiWidgets.map((widget) => ({ ...widget, updatedAt: timestamp })));
-  }
-
-  function updateCommentary(value: string) {
-    setCommentary((current) => {
-      const next = { ...current, [activeSection]: value };
-      window.localStorage.setItem("rayfin-sustainability-commentary", JSON.stringify(next));
-      setPublicationState("Edited commentary written back for approval");
-      return next;
-    });
   }
 
   function updateYearFrom(value: number) {
@@ -1459,10 +1480,11 @@ function App() {
     }
   }
 
-  async function approveForPublication() {
-    setPublicationState("Approved for Rayfin PDF publication");
+  async function generatePdfExport() {
+    setPublicationState(`Exported ${exportFormats.find((format) => format.id === selectedExportFormat)?.title ?? "PDF"} for download`);
+    setIsExportModalOpen(false);
     await new Promise((resolve) => window.requestAnimationFrame(resolve));
-    await downloadPdfFromRenderedApp();
+    await downloadPdfFromRenderedApp(selectedExportFormat);
   }
 
   return (
@@ -1493,6 +1515,13 @@ function App() {
             </svg>
             Executive narrative
           </a>
+          <button onClick={() => setIsExportModalOpen(true)} type="button">
+            <svg className="topbar-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 3h12v18H6z" />
+              <path d="M9 8h6M9 12h6M9 16h4" />
+            </svg>
+            Export PDF
+          </button>
           <button onClick={() => setIsAgentOpen(true)} type="button">
             <svg className="topbar-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 3l1.8 4.8L18.5 10l-4.7 2.2L12 17l-1.8-4.8L5.5 10l4.7-2.2z" />
@@ -1516,7 +1545,7 @@ function App() {
           <div className="hero-actions">
             <a className="button primary" href="#kpi-movement">View KPI movement</a>
             <button className="button secondary" onClick={() => setIsAgentOpen(true)} type="button">Ask Data Agent</button>
-            <a className="button secondary" href="#writeback">Edit commentary</a>
+            <button className="button secondary" onClick={() => setIsExportModalOpen(true)} type="button">Export PDF</button>
           </div>
         </div>
         <aside className="cover-card">
@@ -2013,43 +2042,37 @@ function App() {
         </div>
       </section>
 
-      <section className="panel export-hidden" id="writeback">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">Commentary write-back</p>
-            <h2>Review, edit, approve, publish</h2>
-            <p className="section-description">Review AI-generated commentary, refine the wording, and publish the approved customer-ready PDF.</p>
-          </div>
-          <span className="pill">Rayfin + Fabric workflow</span>
-        </div>
-        <div className="writeback-layout">
-          <div className="commentary-source">
-            <h3>AI-generated original</h3>
-            <p>{originalCommentary[activeSection]}</p>
-            <div className="tab-row commentary-tabs">
-              {(["Executive Summary", "Recommendations"] as CommentarySection[]).map((section) => (
+      </main>
+
+      {isExportModalOpen ? (
+        <div className="export-modal-shell export-hidden" role="presentation">
+          <button className="export-modal-backdrop" onClick={() => setIsExportModalOpen(false)} type="button" aria-label="Close export dialog" />
+          <section className="export-modal" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
+            <h2 id="export-modal-title">Export as PDF</h2>
+            <p>
+              Concept: Rayfin renders the filtered Fabric view from governed OneLake data, with KPI movement,
+              narrative context and data-lineage assurance included for the selected package.
+            </p>
+            <div className="export-format-grid">
+              {exportFormats.map((format) => (
                 <button
-                  className={section === activeSection ? "tab active" : "tab"}
-                  key={section}
-                  onClick={() => setActiveSection(section)}
+                  className={selectedExportFormat === format.id ? "export-format-card active" : "export-format-card"}
+                  key={format.id}
+                  onClick={() => setSelectedExportFormat(format.id)}
+                  type="button"
                 >
-                  {section}
+                  <strong>{format.title}</strong>
+                  <span>{format.description}</span>
                 </button>
               ))}
             </div>
-          </div>
-          <div className="commentary-editor">
-            <label htmlFor="commentary-editor">Edited commentary written back to ReportCommentary</label>
-            <textarea
-              id="commentary-editor"
-              value={commentary[activeSection]}
-              onChange={(event) => updateCommentary(event.target.value)}
-            />
-          </div>
+            <div className="export-modal-actions">
+              <button className="button secondary" onClick={() => setIsExportModalOpen(false)} type="button">Cancel</button>
+              <button className="button primary" onClick={generatePdfExport} type="button">Generate</button>
+            </div>
+          </section>
         </div>
-        <button className="button primary publish-button" onClick={approveForPublication}>Publish to PDF</button>
-      </section>
-      </main>
+      ) : null}
 
       <button className="agent-orb export-hidden" onClick={() => setIsAgentOpen(true)} type="button" aria-label="Open CC Agent">
         <span>CC</span>

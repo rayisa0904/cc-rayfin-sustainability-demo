@@ -1821,6 +1821,92 @@ label {
   color: var(--cp-text-muted);
 }
 
+.export-modal-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.export-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(5, 12, 22, 0.72);
+  backdrop-filter: blur(5px);
+}
+
+.export-modal {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 640px);
+  border: 1px solid var(--cp-border);
+  border-radius: 22px;
+  padding: 24px;
+  background: var(--cp-surface);
+  box-shadow: var(--cp-shadow);
+}
+
+.export-modal h2 {
+  margin-bottom: 6px;
+}
+
+.export-modal > p {
+  margin: 0 0 18px;
+  color: var(--cp-text-muted);
+  line-height: 1.5;
+}
+
+.export-format-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.export-format-card {
+  min-height: 106px;
+  border: 1px solid var(--cp-border);
+  border-radius: 14px;
+  padding: 16px;
+  background: var(--cp-surface-soft);
+  color: var(--cp-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 180ms ease, border-color 180ms ease, background 180ms ease;
+}
+
+.export-format-card:hover,
+.export-format-card.active {
+  transform: translateY(-1px);
+  border-color: var(--cp-accent);
+  background: var(--cp-accent-soft);
+}
+
+.export-format-card strong,
+.export-format-card span {
+  display: block;
+}
+
+.export-format-card strong {
+  margin-bottom: 8px;
+  font-weight: 900;
+}
+
+.export-format-card span {
+  color: var(--cp-text-muted);
+  line-height: 1.45;
+}
+
+.export-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+
 .lineage-panel {
   scroll-margin-top: 132px;
 }
