@@ -7,6 +7,7 @@ This document records source-controlled changes for the Computacenter Rayfin/Fab
 ### What changed
 
 - Made the filter strip stick directly below the pinned top header while scrolling so country, scope, period, and reset controls remain available.
+- Made the pinned filter surface opaque and layered above page content so KPI cards do not show through while scrolling.
 - Aligned Executive Narrative and KPI Movement headings to the standard panel pattern: blue eyebrow, primary heading, and descriptive third line.
 
 ## 2026-09-21 - KPI scenario explorer
