@@ -2,6 +2,14 @@
 
 This document records source-controlled changes for the Computacenter Rayfin/Fabric sustainability demo app.
 
+## 2026-09-21 - Filter-driven executive narrative
+
+### What changed
+
+- Moved Executive Narrative directly below Key Indicators.
+- Reworked the narrative into a reference-style two-card layout with headline commentary, inline status badges, and numbered board decisions.
+- Made the narrative recalculate emissions, reduction, annual glide-path status, country movement, intensity, and outlook from selected country, scope, and period filters.
+
 ## 2026-09-21 - Multi-country visual filtering
 
 ### What changed

@@ -492,6 +492,78 @@ function getIndicators(regions: CountryFilter[], scopes: EmissionsScope[], fromY
   return indicatorSet;
 }
 
+function getPctChange(from: number, to: number) {
+  return from === 0 ? 0 : ((to - from) / from) * 100;
+}
+
+function getReductionPct(from: number, to: number) {
+  return from === 0 ? 0 : ((from - to) / from) * 100;
+}
+
+function formatPct(value: number, digits = 1) {
+  return `${value >= 0 ? "+" : ""}${value.toFixed(digits)}%`;
+}
+
+function getScopeNarrativeLabel(scopes: EmissionsScope[]) {
+  return scopes.length === emissionsScopes.length
+    ? "Scope 1, 2, 3"
+    : `Scope ${scopes.map((scope) => scope.replace("Scope ", "")).join(", ")}`;
+}
+
+function getExecutiveNarrative(regions: CountryFilter[], scopes: EmissionsScope[], fromYear: number, toYear: number) {
+  const fromFiscalYear = `FY${fromYear}`;
+  const toFiscalYear = `FY${toYear}`;
+  const fromTotal = getRegionalScopesValue(fromFiscalYear, regions, scopes);
+  const toTotal = getRegionalScopesValue(toFiscalYear, regions, scopes);
+  const reductionPct = getReductionPct(fromTotal, toTotal);
+  const yearSpan = Math.max(1, toYear - fromYear);
+  const annualReductionPct = reductionPct / yearSpan;
+  const annualTargetPct = 4.2;
+  const isAhead = annualReductionPct >= annualTargetPct;
+  const scopeMovements = emissionsScopes.map((scope) => {
+    const from = getRegionalScopeValue(fromFiscalYear, regions, scope);
+    const to = getRegionalScopeValue(toFiscalYear, regions, scope);
+    return {
+      scope,
+      reductionPct: getReductionPct(from, to),
+      from,
+      to,
+    };
+  });
+  const selectedMetrics = getCurrentMetrics(regions);
+  const intensityFrom = sustainabilityTrend[getIndicatorYearIndex(fromYear)].intensity;
+  const intensityTo = sustainabilityTrend[getIndicatorYearIndex(toYear)].intensity * (regions.length === countries.length ? 1 : 0.96);
+  const countryMovements = getSelectedRegionRows(regions).map((row) => ({
+    country: row.region,
+    reductionPct: getReductionPct(
+      getRegionalScopesValue(fromFiscalYear, [row.region], scopes),
+      getRegionalScopesValue(toFiscalYear, [row.region], scopes),
+    ),
+  }));
+  const sortedCountries = [...countryMovements].sort((a, b) => b.reductionPct - a.reductionPct);
+  const furtherReduction = Math.max(0, Math.round(toTotal * 0.18));
+
+  return {
+    annualReductionPct,
+    annualTargetPct,
+    countryLabel: formatSelectedRegions(regions),
+    fromYear,
+    toYear,
+    fromTotal,
+    toTotal,
+    furtherReduction,
+    intensityFrom: Number(intensityFrom.toFixed(1)),
+    intensityTo: Number(intensityTo.toFixed(1)),
+    isAhead,
+    reductionPct,
+    renewableEnergy: selectedMetrics.renewableEnergy,
+    scopeLabel: getScopeNarrativeLabel(scopes),
+    scopeMovements,
+    strongestCountry: sortedCountries[0],
+    weakestCountry: sortedCountries[sortedCountries.length - 1],
+  };
+}
+
 function answerReportQuestion(question: string, selectedRegions: CountryFilter[]) {
   const normalized = question.toLowerCase();
   const selectedMetrics = getCurrentMetrics(selectedRegions);
@@ -952,6 +1024,7 @@ function App() {
   const filteredSustainabilityTrend = getRegionalSustainabilityTrend(selectedRegions, yearFrom, yearTo);
   const scopeMix = getScopeMix(selectedRegions, yearTo);
   const indicators = getIndicators(selectedRegions, selectedScopes, yearFrom, yearTo);
+  const executiveNarrative = getExecutiveNarrative(selectedRegions, selectedScopes, yearFrom, yearTo);
   const regionRows = getSelectedRegionRows(selectedRegions);
   const scopeTotal = useMemo(
     () => emissionsByScope.reduce((sum, item) => sum + item.tonnes, 0),
@@ -1244,6 +1317,72 @@ function App() {
         </div>
       </section>
 
+      <section className="executive-narrative-panel" id="executive-narrative">
+        <div className="section-heading narrative-heading">
+          <div>
+            <h2>Executive narrative</h2>
+            <p className="section-description">Generated from the filtered semantic model — rewrites as filters change. Editable in Amend mode.</p>
+          </div>
+          <span className="live-pill">● Auto-narrative</span>
+        </div>
+        <div className="executive-narrative-grid">
+          <article className="narrative-card narrative-copy">
+            <p className="narrative-lead">
+              Between {executiveNarrative.fromYear} and {executiveNarrative.toYear}, {executiveNarrative.countryLabel} reduced {executiveNarrative.scopeLabel} emissions by{" "}
+              <span className="narrative-metric good">{executiveNarrative.reductionPct.toFixed(1)}%</span>{" "}
+              to {formatNumber(executiveNarrative.toTotal)} tCO2e — an average of {executiveNarrative.annualReductionPct.toFixed(1)}% a year,{" "}
+              <span className={executiveNarrative.isAhead ? "narrative-metric good" : "narrative-metric bad"}>
+                {executiveNarrative.isAhead ? "ahead of" : "behind"}
+              </span>{" "}
+              the {executiveNarrative.annualTargetPct.toFixed(1)}% annual glide-path required for a 1.5 °C-aligned target.
+            </p>
+            <p>
+              <strong>Where the reduction came from.</strong>{" "}
+              {executiveNarrative.scopeMovements.map((movement, index) => (
+                <React.Fragment key={movement.scope}>
+                  {index > 0 ? ", " : ""}
+                  {movement.scope} moved {movement.reductionPct.toFixed(1)}%
+                </React.Fragment>
+              ))}
+              , with renewable electricity now at {executiveNarrative.renewableEnergy}%.
+            </p>
+            <p>
+              <strong>Country view.</strong>{" "}
+              {executiveNarrative.strongestCountry ? (
+                <>
+                  {executiveNarrative.strongestCountry.country} leads with{" "}
+                  <span className="narrative-metric good">{executiveNarrative.strongestCountry.reductionPct.toFixed(1)}%</span>
+                  {executiveNarrative.weakestCountry && executiveNarrative.weakestCountry.country !== executiveNarrative.strongestCountry.country ? (
+                    <>
+                      , while {executiveNarrative.weakestCountry.country} is the slowest mover at{" "}
+                      <span className={executiveNarrative.weakestCountry.reductionPct >= executiveNarrative.annualTargetPct ? "narrative-metric good" : "narrative-metric bad"}>
+                        {executiveNarrative.weakestCountry.reductionPct.toFixed(1)}%
+                      </span>
+                    </>
+                  ) : null}
+                  .
+                </>
+              ) : null}{" "}
+              Carbon intensity improved from {executiveNarrative.intensityFrom} to {executiveNarrative.intensityTo} tCO2e per £m revenue, so growth is decoupling from emissions.
+            </p>
+            <ul>
+              <li><strong>Outlook:</strong> hitting -42% by 2030 requires {formatNumber(executiveNarrative.furtherReduction)} tCO2e of further annual reduction; the Scope 3 supplier programme is the critical path.</li>
+              <li><strong>Disclosure readiness:</strong> Scope 1 &amp; 2 are assurance-ready under ESRS E1 and SECR; Scope 3 supplier-specific coverage is 58% and needs to reach 75% for reasonable assurance.</li>
+            </ul>
+          </article>
+          <article className="narrative-card decision-card">
+            <h3>What the board needs to decide</h3>
+            <p>Derived from variance-to-target analysis</p>
+            <ol>
+              <li><strong>Approve the Germany PPA extension</strong><span>Closes the largest Scope 2 gap; approximately 2,400 tCO2e p.a. at current grid factors.</span></li>
+              <li><strong>Fund supplier data programme (Cat 1)</strong><span>Move top-50 suppliers to product-level factors; lifts assured Scope 3 coverage to 75%.</span></li>
+              <li><strong>Accelerate fleet BEV transition to 60% by 2027</strong><span>Brings Scope 1 onto the -50% trajectory two years early.</span></li>
+              <li><strong>Adopt market-based Scope 2 as headline</strong><span>Dual reporting remains; aligns headline with CSRD peers.</span></li>
+            </ol>
+          </article>
+        </div>
+      </section>
+
       <section className="panel export-hidden" id="emissions-map">
         <div className="section-heading">
           <div>
@@ -1437,38 +1576,6 @@ function App() {
           <article className="recommendations-block">
             <h4>Recommendations</h4>
             <p>{commentary.Recommendations}</p>
-          </article>
-        </div>
-      </section>
-
-      <section className="panel executive-narrative-panel" id="executive-narrative">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">Executive narrative</p>
-            <h2>Generated from the filtered semantic model</h2>
-            <p className="section-description">Narrative commentary updates with the selected reporting context and is ready for Rayfin write-back review.</p>
-          </div>
-          <span className="pill">Auto-narrative</span>
-        </div>
-        <div className="executive-narrative-grid">
-          <article className="narrative-card">
-            <h3>{selectedMetrics.label} sustainability summary</h3>
-            <p>
-              {metrics.customer} reduced {selectedMetrics.label.toLowerCase()} emissions by {selectedMetrics.reductionPct}% while improving
-              renewable energy adoption to {selectedMetrics.renewableEnergy}% and sustainability score to {selectedMetrics.sustainabilityScore}.
-            </p>
-            <p>
-              The strongest executive message is broad-based Scope 1, 2 and 3 reduction, with Scope 3 still remaining the largest opportunity
-              for supplier engagement and procurement-led improvement.
-            </p>
-          </article>
-          <article className="narrative-card decision-card">
-            <h3>What the board needs to decide</h3>
-            <ol>
-              <li>Confirm supplier engagement as the main Scope 3 reduction lever.</li>
-              <li>Approve further renewable procurement expansion in Germany and France.</li>
-              <li>Position PDF publication as current-state and external portal access as roadmap.</li>
-            </ol>
           </article>
         </div>
       </section>
