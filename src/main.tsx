@@ -1862,6 +1862,72 @@ function App() {
         )}
       </section>
 
+      <section className="panel lineage-panel" id="lineage">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Data lineage &amp; assurance</p>
+            <h2>Fabric audit trail behind the ESG numbers</h2>
+            <p className="section-description">How each figure on this page is produced from governed Fabric data, Rayfin calculations, and reviewed commentary.</p>
+          </div>
+          <span className="pill">Fabric · OneLake</span>
+        </div>
+        <div className="lineage-flow" aria-label="Data lineage flow">
+          {[
+            {
+              stage: "Sources",
+              title: "Operational ESG systems",
+              detail: "SAP S/4, fleet, utility invoices, travel and supplier carbon responses represented by the demo CSV assets.",
+              status: "Source mapped",
+            },
+            {
+              stage: "Ingest",
+              title: "OneLake Files",
+              detail: "SustainabilityTrend and Scope3CategoryBreakdown files land in SustainabilityLakehouse/Files/SustainabilityDemo.",
+              status: "Mirrored to OneLake",
+            },
+            {
+              stage: "Transform",
+              title: "Lakehouse + report logic",
+              detail: "Scope 1-3, water, waste, IT reuse and scenario fields are consolidated for repeatable KPI calculations.",
+              status: "Factors v2025.1",
+            },
+            {
+              stage: "Model",
+              title: "Semantic layer + Data Agent",
+              detail: "Certified ESG measures, row-level country context and Fabric Data Agent grounding support filtered answers.",
+              status: "Certified",
+            },
+            {
+              stage: "Experience",
+              title: "Rayfin + Copilot",
+              detail: "This page, generated charts, KPI movement, scenarios and commentary write-back use the same governed data story.",
+              status: "Single source",
+            },
+          ].map((item) => (
+            <article className="lineage-card" key={item.stage}>
+              <span>{item.stage}</span>
+              <strong>{item.title}</strong>
+              <p>{item.detail}</p>
+              <em>{item.status}</em>
+            </article>
+          ))}
+        </div>
+        <div className="assurance-grid">
+          <article>
+            <strong>● Scope 1 &amp; 2 — assurance-ready</strong>
+            <p>Metered and invoiced data supports SECR / ESRS E1 reporting. Current demo coverage assumes 97% metered or supplier-confirmed data.</p>
+          </article>
+          <article>
+            <strong>● Scope 3 — partially estimated</strong>
+            <p>58% supplier-specific coverage with remaining values modelled from spend/category factors. Supplier engagement remains the main assurance uplift.</p>
+          </article>
+          <article>
+            <strong>● Change history</strong>
+            <p>Commentary edits are captured in the ReportCommentary workflow; source changes are versioned in GitHub and redeployed to the Fabric app.</p>
+          </article>
+        </div>
+      </section>
+
       <section className="panel export-hidden" id="writeback">
         <div className="section-heading">
           <div>

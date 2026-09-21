@@ -2,6 +2,14 @@
 
 This document records source-controlled changes for the Computacenter Rayfin/Fabric sustainability demo app.
 
+## 2026-09-21 - Data lineage and assurance panel
+
+### What changed
+
+- Added a Data Lineage & Assurance panel below the AI Module.
+- Visualised the Fabric/Rayfin flow from ESG source systems, OneLake ingest, Lakehouse transformation, semantic model/Data Agent, and Rayfin + Copilot experience.
+- Added assurance callouts for Scope 1/2 readiness, Scope 3 estimation, and commentary/source-control change history.
+
 ## 2026-09-21 - Sticky filters and heading alignment
 
 ### What changed
