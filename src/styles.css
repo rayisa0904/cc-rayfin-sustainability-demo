@@ -588,7 +588,7 @@ label {
 }
 
 .kpi-grid {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-bottom: 24px;
 }
 
@@ -597,14 +597,111 @@ label {
 }
 
 .kpi-card {
-  padding: 20px;
-  border-top: 4px solid var(--cp-accent);
+  display: grid;
+  gap: 12px;
+  min-height: 168px;
+  padding: 20px 22px;
+  border-top: 0;
 }
 
-.kpi-card strong {
-  display: block;
-  margin: 8px 0;
-  font-size: 28px;
+.kpi-topline,
+.kpi-value,
+.kpi-bottom {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.kpi-topline span {
+  color: var(--cp-text-muted);
+  font-weight: 800;
+}
+
+.kpi-topline em {
+  border: 1px solid var(--cp-border);
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: var(--cp-surface-soft);
+  color: var(--cp-text-muted);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.kpi-value {
+  justify-content: flex-start;
+}
+
+.kpi-value strong {
+  color: var(--cp-text);
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.kpi-value small {
+  color: var(--cp-text-muted);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.kpi-delta {
+  justify-self: start;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.kpi-delta.favourable {
+  background: rgba(0, 150, 94, 0.14);
+  color: var(--cp-success);
+}
+
+.kpi-delta.adverse {
+  background: rgba(196, 49, 75, 0.14);
+  color: var(--cp-danger);
+}
+
+.kpi-bottom small {
+  color: var(--cp-text-soft);
+  line-height: 1.25;
+}
+
+.sparkline {
+  width: 112px;
+  height: 40px;
+  flex: 0 0 auto;
+}
+
+.spark-area {
+  fill: var(--cp-accent-soft);
+}
+
+.spark-line {
+  fill: none;
+  stroke: var(--cp-success);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3;
+}
+
+.sparkline.adverse .spark-line {
+  stroke: var(--cp-danger);
+}
+
+.sparkline.adverse .spark-area {
+  fill: rgba(196, 49, 75, 0.1);
+}
+
+.spark-point {
+  fill: currentColor;
+  color: var(--cp-success);
+}
+
+.sparkline.adverse .spark-point {
+  color: var(--cp-danger);
 }
 
 .insights-panel {

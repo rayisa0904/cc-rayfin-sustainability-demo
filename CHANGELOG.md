@@ -2,6 +2,14 @@
 
 This document records source-controlled changes for the Computacenter Rayfin/Fabric sustainability demo app.
 
+## 2026-09-21 - Expanded Scope 1-3 key indicators
+
+### What changed
+
+- Expanded Key Indicators to eight ESG cards: Total Emissions, Scope 1 direct, Scope 2 electricity, Scope 3 value chain, carbon intensity, renewable electricity, energy consumption, and fleet electrification.
+- Added mini trend lines, protocol labels, period deltas, source footnotes, and favourable/adverse state styling for the expanded indicator cards.
+- Consolidated the supporting metrics into `SustainabilityTrend_FY2021_FY2025.csv` so Scope 1-3 and KPI values share one Lakehouse source file.
+
 ## 2026-09-11 - Interactive filters and section ordering
 
 ### What changed

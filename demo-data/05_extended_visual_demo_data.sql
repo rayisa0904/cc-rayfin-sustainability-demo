@@ -6,6 +6,9 @@ CREATE TABLE IF NOT EXISTS SustainabilityTrend_FY2021_FY2025
     FiscalYear VARCHAR(10),
     CustomerID VARCHAR(20),
     TotalEmissionsTonnesCO2e FLOAT,
+    Scope1TonnesCO2e FLOAT,
+    Scope2TonnesCO2e FLOAT,
+    Scope3TonnesCO2e FLOAT,
     RenewableEnergyPct FLOAT,
     SustainabilityScore FLOAT,
     CarbonIntensityTonnesPerMillionRevenue FLOAT,
@@ -20,3 +23,4 @@ CREATE TABLE IF NOT EXISTS Scope3CategoryBreakdown_FY2025
     Category VARCHAR(100),
     EmissionsTonnesCO2e FLOAT
 );
+

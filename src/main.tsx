@@ -35,6 +35,18 @@ type AiWidget = {
   insights?: string[];
 };
 
+type Indicator = {
+  title: string;
+  protocol: string;
+  value: string;
+  unit: string;
+  delta: string;
+  direction: "up" | "down";
+  favourable: boolean;
+  footnote: string;
+  series: number[];
+};
+
 const metrics = {
   customer: "Northwind Manufacturing Group",
   period: "2025",
@@ -117,20 +129,14 @@ const emissionsByRegionScope: Record<Exclude<RegionFilter, "All">, Record<"FY202
 };
 
 const sustainabilityTrend = [
-  { year: "FY2021", emissions: 52800, renewableEnergy: 41, score: 62, intensity: 64, energyGWh: 92.1, fleetEv: 6 },
-  { year: "FY2022", emissions: 50520, renewableEnergy: 44, score: 66, intensity: 58, energyGWh: 90.2, fleetEv: 11 },
-  { year: "FY2023", emissions: 48200, renewableEnergy: 49, score: 70, intensity: 53, energyGWh: 88.9, fleetEv: 17 },
-  { year: "FY2024", emissions: 56000, renewableEnergy: 46.3, score: 70.3, intensity: 51, energyGWh: 94, fleetEv: 22 },
-  { year: "FY2025", emissions: 45854, renewableEnergy: 69.3, score: 83, intensity: 44.8, energyGWh: 88.36, fleetEv: 29 },
+  { year: "FY2021", emissions: 52800, scope1: 18200, scope2: 14200, scope3: 20400, renewableEnergy: 41, score: 62, intensity: 64, energyGWh: 92.1, fleetEv: 6 },
+  { year: "FY2022", emissions: 50520, scope1: 17100, scope2: 13150, scope3: 20270, renewableEnergy: 44, score: 66, intensity: 58, energyGWh: 90.2, fleetEv: 11 },
+  { year: "FY2023", emissions: 48200, scope1: 15800, scope2: 12100, scope3: 20300, renewableEnergy: 49, score: 70, intensity: 53, energyGWh: 88.9, fleetEv: 17 },
+  { year: "FY2024", emissions: 56000, scope1: 13800, scope2: 10800, scope3: 31400, renewableEnergy: 46.3, score: 70.3, intensity: 51, energyGWh: 94, fleetEv: 22 },
+  { year: "FY2025", emissions: 45854, scope1: 11299, scope2: 8842, scope3: 25713, renewableEnergy: 69.3, score: 83, intensity: 44.8, energyGWh: 88.36, fleetEv: 29 },
 ];
 
-const scopeTrend = [
-  { year: "FY2021", scope1: 18200, scope2: 14200, scope3: 20400 },
-  { year: "FY2022", scope1: 17100, scope2: 13150, scope3: 20270 },
-  { year: "FY2023", scope1: 15800, scope2: 12100, scope3: 20300 },
-  { year: "FY2024", scope1: 13800, scope2: 10800, scope3: 31400 },
-  { year: "FY2025", scope1: 11299, scope2: 8842, scope3: 25713 },
-];
+const scopeTrend = sustainabilityTrend.map(({ year, scope1, scope2, scope3 }) => ({ year, scope1, scope2, scope3 }));
 
 const scope3Categories = [
   { category: "Purchased goods and services", tonnes: 11240 },
@@ -284,6 +290,142 @@ function getRegionalSustainabilityTrend(region: RegionFilter, fromYear: number, 
       renewableEnergy: Math.max(0, Math.min(100, Number((point.renewableEnergy + renewableAdjustment).toFixed(1)))),
       score: Math.max(0, Math.min(100, Number((point.score + scoreAdjustment).toFixed(1)))),
     }));
+}
+
+function getIndicatorYearIndex(year: number) {
+  return Math.max(0, Math.min(sustainabilityTrend.length - 1, year - 2021));
+}
+
+function scaleSeries(series: number[], factor: number) {
+  return series.map((value) => Math.round(value * factor * 10) / 10);
+}
+
+function getIndicators(region: RegionFilter, scope: ScopeFilter, fromYear: number, toYear: number): Indicator[] {
+  const fromIndex = getIndicatorYearIndex(fromYear);
+  const toIndex = getIndicatorYearIndex(toYear);
+  const selectedRegionData = getFilteredRegion(region);
+  const totalFactor = region === "All" ? 1 : selectedRegionData!.fy2024 / metrics.priorYearEmissions;
+  const totalSeries = sustainabilityTrend.map((point) => Math.round(point.emissions * totalFactor));
+  const scope1Series = scopeTrend.map((point) => getRegionalScopeValue(point.year, region, "Scope 1"));
+  const scope2Series = scopeTrend.map((point) => getRegionalScopeValue(point.year, region, "Scope 2"));
+  const scope3Series = scopeTrend.map((point) => getRegionalScopeValue(point.year, region, "Scope 3"));
+  const currentTotal = scope === "All" ? totalSeries[toIndex] : getRegionalScopeValue(`FY${toYear}`, region, scope);
+  const previousTotal = scope === "All" ? totalSeries[fromIndex] : getRegionalScopeValue(`FY${fromYear}`, region, scope);
+  const regionAdjustment = selectedRegionData
+    ? {
+        renewable: selectedRegionData.renewableEnergy - metrics.renewableEnergyCurrent,
+        score: selectedRegionData.sustainabilityScore - metrics.sustainabilityScoreCurrent,
+      }
+    : { renewable: 0, score: 0 };
+  const renewableSeries = sustainabilityTrend.map((point) =>
+    Math.max(0, Math.min(100, Number((point.renewableEnergy + regionAdjustment.renewable).toFixed(1)))),
+  );
+  const scoreSeries = sustainabilityTrend.map((point) =>
+    Math.max(0, Math.min(100, Number((point.score + regionAdjustment.score).toFixed(1)))),
+  );
+  const intensitySeries = scaleSeries(sustainabilityTrend.map((point) => point.intensity), region === "All" ? 1 : 0.96);
+  const energySeries = scaleSeries(sustainabilityTrend.map((point) => point.energyGWh), totalFactor);
+  const fleetSeries = sustainabilityTrend.map((point) => Math.min(100, point.fleetEv + (region === "All" ? 0 : 2)));
+
+  const delta = (from: number, to: number, inverse = true) => {
+    if (!from) return "0.0%";
+    const pct = ((to - from) / from) * 100;
+    const signed = pct >= 0 ? "+" : "";
+    return `${inverse && pct < 0 ? "▼ " : pct >= 0 ? "▲ " : "▼ "}${signed}${pct.toFixed(1)}% ${fromYear}–${toYear}`;
+  };
+
+  const indicatorSet: Indicator[] = [
+    {
+      title: "Total emissions",
+      protocol: "GHG Protocol",
+      value: formatNumber(currentTotal),
+      unit: "tCO2e",
+      delta: delta(previousTotal, currentTotal),
+      direction: currentTotal >= previousTotal ? "up" : "down",
+      favourable: currentTotal < previousTotal,
+      footnote: scope === "All" ? "Assured (S1/2) · Estimated (S3)" : `${scope} selected`,
+      series: scope === "All" ? totalSeries : scopeTrend.map((point) => getRegionalScopeValue(point.year, region, scope)),
+    },
+    {
+      title: "Scope 1 — direct",
+      protocol: "GHG Protocol",
+      value: formatNumber(scope1Series[toIndex]),
+      unit: "tCO2e",
+      delta: delta(scope1Series[fromIndex], scope1Series[toIndex]),
+      direction: scope1Series[toIndex] >= scope1Series[fromIndex] ? "up" : "down",
+      favourable: scope1Series[toIndex] < scope1Series[fromIndex],
+      footnote: "Metered · 99% coverage",
+      series: scope1Series,
+    },
+    {
+      title: "Scope 2 — electricity",
+      protocol: "GHG Protocol",
+      value: formatNumber(scope2Series[toIndex]),
+      unit: "tCO2e",
+      delta: delta(scope2Series[fromIndex], scope2Series[toIndex]),
+      direction: scope2Series[toIndex] >= scope2Series[fromIndex] ? "up" : "down",
+      favourable: scope2Series[toIndex] < scope2Series[fromIndex],
+      footnote: "Invoiced · dual reporting",
+      series: scope2Series,
+    },
+    {
+      title: "Scope 3 — value chain",
+      protocol: "GHG Protocol",
+      value: formatNumber(scope3Series[toIndex]),
+      unit: "tCO2e",
+      delta: delta(scope3Series[fromIndex], scope3Series[toIndex]),
+      direction: scope3Series[toIndex] >= scope3Series[fromIndex] ? "up" : "down",
+      favourable: scope3Series[toIndex] < scope3Series[fromIndex],
+      footnote: "58% supplier-specific",
+      series: scope3Series,
+    },
+    {
+      title: "Carbon intensity",
+      protocol: "SECR",
+      value: intensitySeries[toIndex].toFixed(1),
+      unit: "tCO2e / £m revenue",
+      delta: delta(intensitySeries[fromIndex], intensitySeries[toIndex]),
+      direction: intensitySeries[toIndex] >= intensitySeries[fromIndex] ? "up" : "down",
+      favourable: intensitySeries[toIndex] < intensitySeries[fromIndex],
+      footnote: "Derived measure",
+      series: intensitySeries,
+    },
+    {
+      title: "Renewable electricity",
+      protocol: "RE100",
+      value: renewableSeries[toIndex].toFixed(0),
+      unit: "%",
+      delta: delta(renewableSeries[fromIndex], renewableSeries[toIndex], false),
+      direction: renewableSeries[toIndex] >= renewableSeries[fromIndex] ? "up" : "down",
+      favourable: renewableSeries[toIndex] > renewableSeries[fromIndex],
+      footnote: "REGO / GoO certificates",
+      series: renewableSeries,
+    },
+    {
+      title: "Energy consumption",
+      protocol: "SECR",
+      value: energySeries[toIndex].toFixed(1),
+      unit: "GWh",
+      delta: delta(energySeries[fromIndex], energySeries[toIndex]),
+      direction: energySeries[toIndex] >= energySeries[fromIndex] ? "up" : "down",
+      favourable: energySeries[toIndex] < energySeries[fromIndex],
+      footnote: "Metered",
+      series: energySeries,
+    },
+    {
+      title: "Fleet electrification",
+      protocol: "Internal",
+      value: fleetSeries[toIndex].toFixed(0),
+      unit: "% BEV",
+      delta: delta(fleetSeries[fromIndex], fleetSeries[toIndex], false),
+      direction: fleetSeries[toIndex] >= fleetSeries[fromIndex] ? "up" : "down",
+      favourable: fleetSeries[toIndex] > fleetSeries[fromIndex],
+      footnote: "Fleet register",
+      series: fleetSeries,
+    },
+  ];
+
+  return indicatorSet;
 }
 
 function answerReportQuestion(question: string, selectedRegion: RegionFilter) {
@@ -745,6 +887,7 @@ function App() {
   const filteredScopeTrend = getTrendPoints(selectedRegion, selectedScope, yearFrom, yearTo);
   const filteredSustainabilityTrend = getRegionalSustainabilityTrend(selectedRegion, yearFrom, yearTo);
   const scopeMix = getScopeMix(selectedRegion, yearTo);
+  const indicators = getIndicators(selectedRegion, selectedScope, yearFrom, yearTo);
   const regionRows = selectedRegion === "All"
     ? emissionsByRegion
     : emissionsByRegion.filter((row) => row.region === selectedRegion);
@@ -995,11 +1138,9 @@ function App() {
           <span className="pill">tCO2e unless stated</span>
         </div>
         <div className="grid kpi-grid" aria-label="Sustainability scorecard">
-          <Kpi title="Selected view" value={selectedMetrics.label} delta={`${metrics.customer}`} />
-          <Kpi title="Total emissions" value={`${formatNumber(selectedMetrics.totalEmissions)} tCO2e`} delta={`${selectedMetrics.reductionPct}% reduction`} />
-          <Kpi title="Renewable energy" value={`${selectedMetrics.renewableEnergy}%`} delta={`${yearTo} selected view`} />
-          <Kpi title="Sustainability score" value={`${selectedMetrics.sustainabilityScore}`} delta="Improving trajectory" />
-          <Kpi title="Net-zero target" value={`${metrics.netZeroTarget}`} delta="On track" />
+          {indicators.map((indicator) => (
+            <IndicatorCard indicator={indicator} key={indicator.title} />
+          ))}
         </div>
       </section>
 
@@ -1456,13 +1597,52 @@ function FabricMap({
   return <div className="fabric-map-canvas" ref={mapContainerRef} />;
 }
 
-function Kpi({ title, value, delta }: { title: string; value: string; delta: string }) {
+function IndicatorCard({ indicator }: { indicator: Indicator }) {
   return (
     <article className="kpi-card">
-      <span>{title}</span>
-      <strong>{value}</strong>
-      <small>{delta}</small>
+      <div className="kpi-topline">
+        <span>{indicator.title}</span>
+        <em>{indicator.protocol}</em>
+      </div>
+      <div className="kpi-value">
+        <strong>{indicator.value}</strong>
+        <small>{indicator.unit}</small>
+      </div>
+      <div className={indicator.favourable ? "kpi-delta favourable" : "kpi-delta adverse"}>
+        <span>{indicator.delta}</span>
+      </div>
+      <div className="kpi-bottom">
+        <small>{indicator.footnote}</small>
+        <Sparkline values={indicator.series} favourable={indicator.favourable} />
+      </div>
     </article>
+  );
+}
+
+function Sparkline({ values, favourable }: { values: number[]; favourable: boolean }) {
+  const width = 112;
+  const height = 40;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const range = max - min || 1;
+  const points = values.map((value, index) => {
+    const x = (index / (values.length - 1)) * width;
+    const y = height - ((value - min) / range) * (height - 8) - 4;
+    return `${x},${y}`;
+  });
+  const d = values.map((value, index) => {
+    const x = (index / (values.length - 1)) * width;
+    const y = height - ((value - min) / range) * (height - 8) - 4;
+    return `${index === 0 ? "M" : "L"} ${x} ${y}`;
+  }).join(" ");
+  const area = `${d} L ${width} ${height} L 0 ${height} Z`;
+
+  return (
+    <svg className={favourable ? "sparkline favourable" : "sparkline adverse"} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+      <path className="spark-area" d={area} />
+      <polyline className="spark-line" points={points.join(" ")} />
+      <circle className="spark-point" cx={width} cy={Number(points[points.length - 1].split(",")[1])} r="3" />
+    </svg>
   );
 }
 
