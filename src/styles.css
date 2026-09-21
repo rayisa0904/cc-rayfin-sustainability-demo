@@ -27,7 +27,7 @@
   --kpi-positive-bg: rgba(0, 168, 90, 0.16);
   --kpi-negative: #c4314b;
   --kpi-negative-bg: rgba(196, 49, 75, 0.14);
-  --topbar-height: 92px;
+  --topbar-height: 112px;
   --cc-gradient-soft: linear-gradient(135deg, var(--cp-surface) 0%, var(--cp-bg-elevated) 46%, var(--cp-accent-soft) 100%);
   --cc-gradient-strong: linear-gradient(135deg, var(--cp-accent) 0%, var(--cp-accent-hover) 58%, var(--cp-text) 100%);
   --hero-gradient: linear-gradient(135deg, #005baa 0%, #004b8d 56%, #12324a 100%);
@@ -61,7 +61,7 @@ html[data-theme="dark"] {
   --kpi-positive-bg: rgba(0, 176, 80, 0.22);
   --kpi-negative: #ff7c96;
   --kpi-negative-bg: rgba(255, 124, 150, 0.16);
-  --topbar-height: 92px;
+  --topbar-height: 112px;
   --cc-gradient-soft: linear-gradient(135deg, var(--cp-surface) 0%, var(--cp-bg-elevated) 46%, var(--cp-accent-soft) 100%);
   --cc-gradient-strong: linear-gradient(135deg, #102b4e 0%, #005baa 56%, #12324a 100%);
   --hero-gradient: linear-gradient(135deg, #005baa 0%, #004b8d 56%, #12324a 100%);
