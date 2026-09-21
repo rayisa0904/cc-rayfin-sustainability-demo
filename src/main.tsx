@@ -1549,8 +1549,9 @@ function App() {
       <section className="panel executive-narrative-panel" id="executive-narrative">
         <div className="section-heading narrative-heading">
           <div>
-            <h2>Executive narrative</h2>
-            <p className="section-description">Generated from the filtered semantic model — rewrites as filters change. Editable in Amend mode.</p>
+            <p className="eyebrow">Executive narrative</p>
+            <h2>Generated from the filtered semantic model</h2>
+            <p className="section-description">Rewrites as filters change and stays editable in Amend mode for Rayfin commentary write-back.</p>
           </div>
           <span className="live-pill">● Auto-narrative</span>
         </div>
@@ -1732,7 +1733,8 @@ function App() {
       <section className="panel kpi-movement-panel" id="kpi-movement">
         <div className="section-heading">
           <div>
-            <h2>KPI movement over time</h2>
+            <p className="eyebrow">KPI movement over time</p>
+            <h2>Expandable indicator performance</h2>
             <p className="section-description">Each indicator in its own collapsible card — expand for the year-by-year series, target status and commentary.</p>
           </div>
           <div className="movement-actions">

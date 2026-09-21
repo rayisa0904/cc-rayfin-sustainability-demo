@@ -2,6 +2,13 @@
 
 This document records source-controlled changes for the Computacenter Rayfin/Fabric sustainability demo app.
 
+## 2026-09-21 - Sticky filters and heading alignment
+
+### What changed
+
+- Made the filter strip stick to the top of the viewport while scrolling so country, scope, period, and reset controls remain available.
+- Aligned Executive Narrative and KPI Movement headings to the standard panel pattern: blue eyebrow, primary heading, and descriptive third line.
+
 ## 2026-09-21 - KPI scenario explorer
 
 ### What changed
