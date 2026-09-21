@@ -65,6 +65,15 @@ type KpiMovementItem = {
   series: Array<{ year: string; value: number }>;
 };
 
+type NarrativeDraft = {
+  lead: string;
+  drivers: string;
+  countryView: string;
+  outlook: string;
+  disclosure: string;
+  decisions: string[];
+};
+
 const metrics = {
   customer: "Northwind Manufacturing Group",
   period: "2025",
@@ -577,6 +586,33 @@ function getExecutiveNarrative(regions: CountryFilter[], scopes: EmissionsScope[
     scopeMovements,
     strongestCountry: sortedCountries[0],
     weakestCountry: sortedCountries[sortedCountries.length - 1],
+  };
+}
+
+function getExecutiveNarrativeDraft(narrative: ReturnType<typeof getExecutiveNarrative>): NarrativeDraft {
+  const movementText = narrative.scopeMovements
+    .map((movement) => `${movement.scope} moved ${movement.reductionPct.toFixed(1)}%`)
+    .join(", ");
+  const countryText = narrative.strongestCountry
+    ? `${narrative.strongestCountry.country} leads with ${narrative.strongestCountry.reductionPct.toFixed(1)}%${
+        narrative.weakestCountry && narrative.weakestCountry.country !== narrative.strongestCountry.country
+          ? `, while ${narrative.weakestCountry.country} is the slowest mover at ${narrative.weakestCountry.reductionPct.toFixed(1)}%`
+          : ""
+      }.`
+    : "";
+
+  return {
+    lead: `Between ${narrative.fromYear} and ${narrative.toYear}, ${narrative.countryLabel} reduced ${narrative.scopeLabel} emissions by ${narrative.reductionPct.toFixed(1)}% to ${formatNumber(narrative.toTotal)} tCO2e — an average of ${narrative.annualReductionPct.toFixed(1)}% a year, ${narrative.isAhead ? "ahead of" : "behind"} the ${narrative.annualTargetPct.toFixed(1)}% annual glide-path required for a 1.5 °C-aligned target.`,
+    drivers: `${movementText}, with renewable electricity now at ${narrative.renewableEnergy}%.`,
+    countryView: `${countryText} Carbon intensity improved from ${narrative.intensityFrom} to ${narrative.intensityTo} tCO2e per £m revenue, so growth is decoupling from emissions.`,
+    outlook: `Hitting -42% by 2030 requires ${formatNumber(narrative.furtherReduction)} tCO2e of further annual reduction; the Scope 3 supplier programme is the critical path.`,
+    disclosure: "Scope 1 & 2 are assurance-ready under ESRS E1 and SECR; Scope 3 supplier-specific coverage is 58% and needs to reach 75% for reasonable assurance.",
+    decisions: [
+      "Approve the Germany PPA extension — closes the largest Scope 2 gap; approximately 2,400 tCO2e p.a. at current grid factors.",
+      "Fund supplier data programme (Cat 1) — move top-50 suppliers to product-level factors; lifts assured Scope 3 coverage to 75%.",
+      "Accelerate fleet BEV transition to 60% by 2027 — brings Scope 1 onto the -50% trajectory two years early.",
+      "Adopt market-based Scope 2 as headline — dual reporting remains; aligns headline with CSRD peers.",
+    ],
   };
 }
 
@@ -1202,6 +1238,9 @@ function App() {
   const [publicationState, setPublicationState] = useState("Draft generated from Fabric data");
   const [question, setQuestion] = useState("");
   const [isAgentThinking, setIsAgentThinking] = useState(false);
+  const [isNarrativeEditing, setIsNarrativeEditing] = useState(false);
+  const [savedNarrative, setSavedNarrative] = useState<NarrativeDraft | null>(null);
+  const [narrativeDraft, setNarrativeDraft] = useState<NarrativeDraft | null>(null);
   const [aiWidgets, setAiWidgets] = useState<AiWidget[]>(() => {
     const stored = window.localStorage.getItem("rayfin-sustainability-ai-widgets");
     return stored ? JSON.parse(stored) : [];
@@ -1224,6 +1263,10 @@ function App() {
   const indicators = getIndicators(selectedRegions, selectedScopes, yearFrom, yearTo);
   const kpiMovementItems = getKpiMovementItems(selectedRegions, selectedScopes, yearFrom, yearTo);
   const executiveNarrative = getExecutiveNarrative(selectedRegions, selectedScopes, yearFrom, yearTo);
+  const generatedNarrativeDraft = getExecutiveNarrativeDraft(executiveNarrative);
+  const displayedNarrative = isNarrativeEditing
+    ? narrativeDraft ?? generatedNarrativeDraft
+    : savedNarrative ?? generatedNarrativeDraft;
   const scenarioBase = getRegionalScopesValue(`FY${yearTo}`, selectedRegions, selectedScopes);
   const scenarioBaseline = getRegionalScopesValue(`FY${yearFrom}`, selectedRegions, selectedScopes);
   const scenarioTarget = scenarioBaseline * 0.58;
@@ -1299,6 +1342,26 @@ function App() {
     setExpandedKpis((current) =>
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
     );
+  }
+
+  function amendNarrative() {
+    setNarrativeDraft(savedNarrative ?? generatedNarrativeDraft);
+    setIsNarrativeEditing(true);
+  }
+
+  function updateNarrativeDraft<K extends keyof NarrativeDraft>(key: K, value: NarrativeDraft[K]) {
+    setNarrativeDraft((current) => ({
+      ...(current ?? generatedNarrativeDraft),
+      [key]: value,
+    }));
+  }
+
+  function saveNarrativeDraft() {
+    const nextNarrative = narrativeDraft ?? generatedNarrativeDraft;
+    setSavedNarrative(nextNarrative);
+    setNarrativeDraft(nextNarrative);
+    setIsNarrativeEditing(false);
+    setPublicationState("Edited executive narrative written back for approval");
   }
 
   function toggleRegion(region: RegionFilter) {
@@ -1422,13 +1485,13 @@ function App() {
             <span aria-hidden="true">{theme === "light" ? "☀" : "☾"}</span>
             Theme: {theme === "light" ? "Light" : "Dark"}
           </button>
-          <a href="#kpi-movement">
+          <a href="#executive-narrative">
             <svg className="topbar-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M6 3h9l3 3v15H6z" />
               <path d="M15 3v4h4" />
               <path d="M9 11h6M9 15h6M9 19h4" />
             </svg>
-            Report
+            Executive narrative
           </a>
           <button onClick={() => setIsAgentOpen(true)} type="button">
             <svg className="topbar-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -1557,59 +1620,81 @@ function App() {
         </div>
         <div className="executive-narrative-grid">
           <article className="narrative-card narrative-copy">
-            <p className="narrative-lead">
-              Between {executiveNarrative.fromYear} and {executiveNarrative.toYear}, {executiveNarrative.countryLabel} reduced {executiveNarrative.scopeLabel} emissions by{" "}
-              <span className="narrative-metric good">{executiveNarrative.reductionPct.toFixed(1)}%</span>{" "}
-              to {formatNumber(executiveNarrative.toTotal)} tCO2e — an average of {executiveNarrative.annualReductionPct.toFixed(1)}% a year,{" "}
-              <span className={executiveNarrative.isAhead ? "narrative-metric good" : "narrative-metric bad"}>
-                {executiveNarrative.isAhead ? "ahead of" : "behind"}
-              </span>{" "}
-              the {executiveNarrative.annualTargetPct.toFixed(1)}% annual glide-path required for a 1.5 °C-aligned target.
-            </p>
-            <p>
-              <strong>Where the reduction came from.</strong>{" "}
-              {executiveNarrative.scopeMovements.map((movement, index) => (
-                <React.Fragment key={movement.scope}>
-                  {index > 0 ? ", " : ""}
-                  {movement.scope} moved {movement.reductionPct.toFixed(1)}%
-                </React.Fragment>
-              ))}
-              , with renewable electricity now at {executiveNarrative.renewableEnergy}%.
-            </p>
-            <p>
-              <strong>Country view.</strong>{" "}
-              {executiveNarrative.strongestCountry ? (
-                <>
-                  {executiveNarrative.strongestCountry.country} leads with{" "}
-                  <span className="narrative-metric good">{executiveNarrative.strongestCountry.reductionPct.toFixed(1)}%</span>
-                  {executiveNarrative.weakestCountry && executiveNarrative.weakestCountry.country !== executiveNarrative.strongestCountry.country ? (
-                    <>
-                      , while {executiveNarrative.weakestCountry.country} is the slowest mover at{" "}
-                      <span className={executiveNarrative.weakestCountry.reductionPct >= executiveNarrative.annualTargetPct ? "narrative-metric good" : "narrative-metric bad"}>
-                        {executiveNarrative.weakestCountry.reductionPct.toFixed(1)}%
-                      </span>
-                    </>
-                  ) : null}
-                  .
-                </>
-              ) : null}{" "}
-              Carbon intensity improved from {executiveNarrative.intensityFrom} to {executiveNarrative.intensityTo} tCO2e per £m revenue, so growth is decoupling from emissions.
-            </p>
-            <ul>
-              <li><strong>Outlook:</strong> hitting -42% by 2030 requires {formatNumber(executiveNarrative.furtherReduction)} tCO2e of further annual reduction; the Scope 3 supplier programme is the critical path.</li>
-              <li><strong>Disclosure readiness:</strong> Scope 1 &amp; 2 are assurance-ready under ESRS E1 and SECR; Scope 3 supplier-specific coverage is 58% and needs to reach 75% for reasonable assurance.</li>
-            </ul>
+            {isNarrativeEditing ? (
+              <div className="narrative-edit-stack">
+                <label>
+                  Headline
+                  <textarea value={displayedNarrative.lead} onChange={(event) => updateNarrativeDraft("lead", event.target.value)} />
+                </label>
+                <label>
+                  Reduction drivers
+                  <textarea value={displayedNarrative.drivers} onChange={(event) => updateNarrativeDraft("drivers", event.target.value)} />
+                </label>
+                <label>
+                  Country view
+                  <textarea value={displayedNarrative.countryView} onChange={(event) => updateNarrativeDraft("countryView", event.target.value)} />
+                </label>
+                <label>
+                  Outlook
+                  <textarea value={displayedNarrative.outlook} onChange={(event) => updateNarrativeDraft("outlook", event.target.value)} />
+                </label>
+                <label>
+                  Disclosure readiness
+                  <textarea value={displayedNarrative.disclosure} onChange={(event) => updateNarrativeDraft("disclosure", event.target.value)} />
+                </label>
+              </div>
+            ) : (
+              <>
+                <p className="narrative-lead">{displayedNarrative.lead}</p>
+                <p><strong>Where the reduction came from.</strong> {displayedNarrative.drivers}</p>
+                <p><strong>Country view.</strong> {displayedNarrative.countryView}</p>
+                <ul>
+                  <li><strong>Outlook:</strong> {displayedNarrative.outlook}</li>
+                  <li><strong>Disclosure readiness:</strong> {displayedNarrative.disclosure}</li>
+                </ul>
+              </>
+            )}
           </article>
           <article className="narrative-card decision-card">
             <h3>What the board needs to decide</h3>
             <p>Derived from variance-to-target analysis</p>
-            <ol>
-              <li><strong>Approve the Germany PPA extension</strong><span>Closes the largest Scope 2 gap; approximately 2,400 tCO2e p.a. at current grid factors.</span></li>
-              <li><strong>Fund supplier data programme (Cat 1)</strong><span>Move top-50 suppliers to product-level factors; lifts assured Scope 3 coverage to 75%.</span></li>
-              <li><strong>Accelerate fleet BEV transition to 60% by 2027</strong><span>Brings Scope 1 onto the -50% trajectory two years early.</span></li>
-              <li><strong>Adopt market-based Scope 2 as headline</strong><span>Dual reporting remains; aligns headline with CSRD peers.</span></li>
-            </ol>
+            {isNarrativeEditing ? (
+              <div className="narrative-edit-stack">
+                {displayedNarrative.decisions.map((decision, index) => (
+                  <label key={`decision-${index + 1}`}>
+                    Decision {index + 1}
+                    <textarea
+                      value={decision}
+                      onChange={(event) => {
+                        const nextDecisions = [...displayedNarrative.decisions];
+                        nextDecisions[index] = event.target.value;
+                        updateNarrativeDraft("decisions", nextDecisions);
+                      }}
+                    />
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <ol>
+                {displayedNarrative.decisions.map((decision) => {
+                  const [title, detail] = decision.split(" — ");
+                  return (
+                    <li key={decision}>
+                      <strong>{title}</strong>
+                      <span>{detail ?? ""}</span>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
           </article>
+        </div>
+        <div className="narrative-actions">
+          {isNarrativeEditing ? (
+            <button className="button primary" onClick={saveNarrativeDraft} type="button">Save narrative</button>
+          ) : (
+            <button className="button secondary" onClick={amendNarrative} type="button">Amend narrative</button>
+          )}
         </div>
       </section>
 

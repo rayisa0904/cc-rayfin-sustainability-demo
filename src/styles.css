@@ -1527,6 +1527,42 @@ label {
   color: var(--kpi-negative);
 }
 
+.narrative-edit-stack {
+  display: grid;
+  gap: 12px;
+}
+
+.narrative-edit-stack label {
+  display: grid;
+  gap: 6px;
+  color: var(--cp-text-muted);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.narrative-edit-stack textarea {
+  min-height: 86px;
+  resize: vertical;
+  border: 1px solid var(--cp-border);
+  border-radius: 10px;
+  padding: 12px;
+  background: var(--cp-surface-soft);
+  color: var(--cp-text);
+  font: inherit;
+  line-height: 1.45;
+}
+
+.narrative-edit-stack textarea:focus {
+  border-color: var(--cp-accent);
+  outline: 2px solid var(--cp-accent-soft);
+}
+
+.narrative-actions {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 18px;
+}
+
 .decision-card ol {
   display: grid;
   gap: 10px;
